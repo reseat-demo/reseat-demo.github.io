@@ -164,7 +164,7 @@ export class ReseatService {
     return this.rows(Q.KILL_SHEET);
   }
 
-  // ---- planner (rules r1, see REQUIREMENTS §3.4) ----
+  // ---- planner (rules r2, see REQUIREMENTS §3.4, Draft 2) ----
   plan() {
     const t0 = now();
     if (this.hasPlan()) this.clearPlan(false);
@@ -221,15 +221,28 @@ export class ReseatService {
         });
       } else {
         const reason = o.accessible ? 'NO_ACCESSIBLE_RUN' : 'NO_RUN_SAME_OR_BETTER_TIER';
-        const sugg = this.rows(query, { ...params, tierMode: 'lower' });
         const census = Object.fromEntries(this.rows(Q.censusQuery(k), params).map((r) => [r.verdict, r.runs]));
-        const suggestion = sugg[0] ? { seats: sugg[0].seats, section: sugg[0].section, tier: sugg[0].tier, sectionHops: sugg[0].sectionHops, hopPath: sugg[0].hopPath } : null;
-        const detail = suggestion
-          ? `no run of ${k} at ${o.tier} or better${o.accessible ? ' with an accessible + companion seat' : ''}; best lower-tier option: ${suggestion.seats[0]}..${suggestion.seats.at(-1)} (${suggestion.tier})`
-          : `no run of ${k} at ${o.tier} or better${o.accessible ? ' with an accessible + companion seat' : ''}; no lower-tier option either`;
-        this.run(Q.WRITE_DECISION, { planId, orderId: o.order, rank, reason, detail });
-        out.push({ ...base, status: 'NEEDS_DECISION', reason, detail, newSeats: [], suggestion, census, query, params, candidatesMs: candEnv.elapsed_ms, censusQuery: Q.censusQuery(k) });
+        // suggestion and the NEEDS_DECISION edge come after all moves (R9)
+        out.push({ ...base, status: 'NEEDS_DECISION', reason, detail: null, newSeats: [], suggestion: null, census, query, params, candidatesMs: candEnv.elapsed_ms, censusQuery: Q.censusQuery(k), own });
       }
+    }
+    // R9: lower-tier suggestions after all moves, in processing order; never a
+    // seat moved in this plan or suggested to an earlier order. Advisory only.
+    const suggested = [];
+    for (const row of out) {
+      if (row.status !== 'NEEDS_DECISION' || row.reason === 'PARTY_TOO_LARGE') continue;
+      const k = row.party;
+      const sParams = { orderId: row.order, own: row.own, reserved: [...reserved, ...suggested], tierMode: 'lower' };
+      const sugg = this.rows(Q.candidateQuery(k), sParams);
+      row.suggestion = sugg[0] ? { seats: sugg[0].seats, section: sugg[0].section, tier: sugg[0].tier, sectionHops: sugg[0].sectionHops, hopPath: sugg[0].hopPath } : null;
+      row.suggestionParams = sParams;
+      if (row.suggestion) suggested.push(...row.suggestion.seats.filter((x) => !row.own.includes(x)));
+      const need = `no run of ${k} at ${row.oldTier} or better${row.accessible ? ' with an accessible + companion seat' : ''}`;
+      row.detail = row.suggestion
+        ? `${need}; best lower-tier option: ${row.suggestion.seats[0]}..${row.suggestion.seats.at(-1)} (${row.suggestion.tier})`
+        : `${need}; no lower-tier option either`;
+      this.run(Q.WRITE_DECISION, { planId, orderId: row.order, rank: row.rank, reason: row.reason, detail: row.detail });
+      delete row.own;
     }
     const ms = now() - t0;
     const summary = summarize(out, sectionTier);

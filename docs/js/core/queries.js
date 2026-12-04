@@ -2,7 +2,7 @@
 // parameters; the one text-built part is the run length k in candidateQuery,
 // a whitelisted integer 1..8 (M-13).
 
-export const RULES_VERSION = 'r1';
+export const RULES_VERSION = 'r2';
 export const MAX_PARTY = 8;
 
 export const COUNTS = `MATCH (n) WITH count(n) AS nodes
@@ -86,7 +86,7 @@ export const ORDER_SEATS = `MATCH (o:Order {id: $orderId})-[:HAS]->(t:Ticket)-[:
 RETURN t.id AS ticket, s.id AS seat, s.state AS state
 ORDER BY ticket`;
 
-// Candidate runs of k seats for one order (R1-R4, R7). k is the only
+// Candidate runs of k seats for one order (R1-R4, R7, R9). k is the only
 // text-built value. $own = the order's own seats that are not killed
 // (it may keep them); $reserved = seats already given to orders earlier in
 // this plan; $tierMode = 'same-or-better' (R2) or 'lower' (suggestion only).
@@ -113,9 +113,13 @@ WHERE CASE WHEN o.needsAccessible
         ELSE none(s IN seats WHERE s.accessible OR s.companion) END
 RETURN [s IN seats | s.id] AS seats, sec.id AS section, tier.code AS tier,
        length(hop) AS sectionHops, size([s IN seats WHERE s.id IN $own]) AS kept,
-       tier.rank = ht.rank AS sameTier, r.order AS rowOrder,
+       tier.rank = ht.rank AS sameTier, abs(tier.rank - ht.rank) AS tierDistance, r.order AS rowOrder,
        [n IN nodes(hop) | n.id] AS hopPath
-ORDER BY sectionHops, kept DESC, sameTier DESC, rowOrder, seats[0]
+// R7 (r2): same tier first, then the smallest tier change (smallest upgrade,
+// or for a lower-tier suggestion the smallest drop), then section hops, then
+// seats kept, then closer to the stage, then lowest seat id.
+// (For 'same-or-better' this equals ORDER BY sameTier DESC, tier.rank DESC, ...)
+ORDER BY sameTier DESC, tierDistance, sectionHops, kept DESC, rowOrder, seats[0]
 LIMIT 5`;
 }
 
@@ -202,6 +206,28 @@ RETURN o.id AS order, rank, o.needsAccessible AS needsAccessible, t.id AS ticket
        EXISTS { (:Hold {active: true, exclusive: true})-[:COVERS]->()<-[:IN*0..2]-(s) } AS held,
        [(s)<-[:FOR]-(:Ticket)<-[:HAS]-(other:Order) WHERE other <> o | other.id] AS soldToOthers
 ORDER BY order, ticket`;
+
+// AC-18b (independent of the planner's query): does a run of k exist whose tier
+// rank is in ($minRank, $maxRank], within 8 section hops of the order's home,
+// with every seat free for this order (free, or proposed later than this order,
+// or its own) and obeying R3/R3b?
+export function betterRunExists(k) {
+  const n = Number(k);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_PARTY) throw new Error('bad k');
+  const ok = (v) => `(${v}.id IN $own OR (${v}.state IN ['free', 'proposed'] AND NOT ${v}.id IN $reserved))`;
+  return `MATCH (o:Order {id: $orderId})-[:HAS]->(:Ticket)-[:FOR]->(:Seat)-[:IN]->(:Row)-[:IN]->(home:Section)
+WITH DISTINCT o, home LIMIT 1
+MATCH (home)-[:ADJACENT_TO*0..8]-(sec:Section)-[:PRICED_AS]->(t:PriceTier)
+WHERE t.rank > $minRank AND t.rank <= $maxRank
+WITH DISTINCT o, sec
+MATCH (sec)<-[:IN]-(:Row)<-[:IN]-(a:Seat)
+MATCH p = (a)${n > 1 ? `-[:NEXT_TO*${n - 1}]->(:Seat)` : ''}
+WITH o, nodes(p) AS seats
+WHERE all(s IN seats WHERE ${ok('s')})
+  AND CASE WHEN o.needsAccessible THEN seats[0].accessible AND any(s IN seats WHERE s.companion)
+      ELSE none(s IN seats WHERE s.accessible OR s.companion) END
+RETURN count(*) > 0 AS exists`;
+}
 
 // ---- Hold pre-flight (S-01) ----
 export const PREFLIGHT_SOLD_UNDER_HOLD = `MATCH p = (h:Hold {active: true, exclusive: true})-[:COVERS]->()<-[:IN*0..2]-(s:Seat)<-[:FOR]-(:Ticket)<-[:HAS]-(o:Order)

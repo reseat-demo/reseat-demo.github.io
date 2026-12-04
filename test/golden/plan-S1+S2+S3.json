@@ -1,12 +1,12 @@
 {
  "scenario": "S1+S2+S3",
- "rulesVersion": "r1",
+ "rulesVersion": "r2",
  "summary": {
   "affected": 30,
   "people": 89,
   "moved": 26,
-  "movedSameTier": 22,
-  "upgraded": 4,
+  "movedSameTier": 26,
+  "upgraded": 0,
   "kept": 2,
   "needsDecision": 4,
   "byReason": {
@@ -16,8 +16,8 @@
   "byTier": {
    "SILVER": {
     "affected": 5,
-    "sameTier": 0,
-    "upgraded": 4,
+    "sameTier": 4,
+    "upgraded": 0,
     "needsDecision": 1
    },
    "GOLD": {
@@ -112,19 +112,19 @@
    "hopPath": null,
    "suggestion": {
     "seats": [
-     "102-A-15",
-     "102-A-16",
-     "102-A-17",
-     "102-A-18",
-     "102-A-19",
-     "102-A-20"
+     "101-E-8",
+     "101-E-9",
+     "101-E-10",
+     "101-E-11",
+     "101-E-12",
+     "101-E-13"
     ],
-    "section": "102",
+    "section": "101",
     "tier": "SILVER",
     "sectionHops": 1,
     "hopPath": [
      "FL-B",
-     "102"
+     "101"
     ]
    },
    "census": {
@@ -202,12 +202,12 @@
    "hopPath": null,
    "suggestion": {
     "seats": [
-     "102-A-15",
-     "102-A-16",
-     "102-A-17",
-     "102-A-18",
-     "102-A-19",
-     "102-A-20"
+     "102-G-5",
+     "102-G-6",
+     "102-G-7",
+     "102-G-8",
+     "102-G-9",
+     "102-G-10"
     ],
     "section": "102",
     "tier": "SILVER",
@@ -354,18 +354,20 @@
     "109-U-10"
    ],
    "newSeats": [
-    "FL-A-V-21",
-    "FL-A-V-22",
-    "FL-A-V-23",
-    "FL-A-V-24"
+    "101-A-11",
+    "101-A-12",
+    "101-A-13",
+    "101-A-14"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "101"
    ],
    "suggestion": null,
    "census": null
@@ -384,18 +386,20 @@
     "109-T-10"
    ],
    "newSeats": [
-    "FL-A-Y-15",
-    "FL-A-Y-16",
-    "FL-A-Y-17",
-    "FL-A-Y-18"
+    "102-A-15",
+    "102-A-16",
+    "102-A-17",
+    "102-A-18"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "102"
    ],
    "suggestion": null,
    "census": null
@@ -467,17 +471,19 @@
     "109-T-6"
    ],
    "newSeats": [
-    "FL-A-F-10",
-    "FL-A-F-11",
-    "FL-A-F-12"
+    "102-A-1",
+    "102-A-2",
+    "102-A-3"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "102"
    ],
    "suggestion": null,
    "census": null
@@ -495,17 +501,19 @@
     "109-T-3"
    ],
    "newSeats": [
-    "FL-A-G-13",
-    "FL-A-G-14",
-    "FL-A-G-15"
+    "102-A-8",
+    "102-A-9",
+    "102-A-10"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "102"
    ],
    "suggestion": null,
    "census": null
@@ -599,8 +607,8 @@
     "FL-A-B-10"
    ],
    "newSeats": [
-    "FL-A-F-16",
-    "FL-A-F-17"
+    "FL-A-F-10",
+    "FL-A-F-11"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -624,8 +632,8 @@
     "FL-A-A-10"
    ],
    "newSeats": [
-    "FL-A-H-13",
-    "FL-A-H-14"
+    "FL-A-F-16",
+    "FL-A-F-17"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -649,8 +657,8 @@
     "FL-A-A-12"
    ],
    "newSeats": [
-    "FL-A-H-4",
-    "FL-A-H-5"
+    "FL-A-G-13",
+    "FL-A-G-14"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -674,8 +682,8 @@
     "FL-A-C-7"
    ],
    "newSeats": [
-    "FL-A-L-3",
-    "FL-A-L-4"
+    "FL-A-H-13",
+    "FL-A-H-14"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -699,8 +707,8 @@
     "FL-A-B-8"
    ],
    "newSeats": [
-    "FL-A-L-8",
-    "FL-A-L-9"
+    "FL-A-H-4",
+    "FL-A-H-5"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -774,8 +782,8 @@
     "FL-A-C-10"
    ],
    "newSeats": [
-    "FL-A-N-10",
-    "FL-A-N-11"
+    "FL-A-L-3",
+    "FL-A-L-4"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -846,7 +854,7 @@
     "FL-A-C-11"
    ],
    "newSeats": [
-    "FL-A-H-6"
+    "FL-A-F-12"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",

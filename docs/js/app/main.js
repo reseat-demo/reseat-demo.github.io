@@ -482,9 +482,9 @@ async function openWhy(orderId) {
     const edges = hopPath.slice(1).map(() => ({ type: 'ADJACENT_TO', forward: true, tone: 'new' }));
     const hops = hopPath.length - 1;
     const tierNote = o.status === 'MOVED' ? (o.upgraded ? `upgrade to ${TIER_NAME[o.newTier]}` : `same tier (${TIER_NAME[o.newTier]})`) : `suggestion only (${TIER_NAME[o.suggestion?.tier] ?? ''})`;
-    lanes.append(h('section', {}, h('h3', { class: 'label', text: '3 How far (shortest path between sections)' }),
-      renderLane({ nodes, edges }, { title: 'Section hop path', onHover: hover }),
-      h('p', { class: 'muted', text: `${plural(hops, 'hop')} · ${tierNote}` })));
+    lanes.append(h('section', {}, h('h3', { class: 'label', text: '3 How far (sections away, shortest path in the section adjacency graph)' }),
+      renderLane({ nodes, edges }, { title: 'Sections away', onHover: hover }),
+      h('p', { class: 'muted', text: `${hops === 0 ? 'same section' : `${plural(hops, 'section')} away`} · ${tierNote}` })));
   }
   // cypher column
   const cy = h('div', { class: 'cypher' },

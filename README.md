@@ -19,7 +19,7 @@ Tickets often go on sale before the production design is final. When the rig is 
 1. **Chain.** `(:Fixture)-[:KILLS]->(:Seat)<-[:FOR]-(:Ticket)<-[:HAS]-(:Order)<-[:PLACED]-(:Customer)`. One pattern answers "who does this drawing change hit".
 2. **Hierarchy.** A hold covers a section, a row or one seat: `(:Hold)-[:COVERS]->()<-[:IN*0..2]-(:Seat)`.
 3. **Adjacency runs.** A party of k fits only on k seats linked by `NEXT_TO` in one row: a quantified path pattern of k−1 hops. Aisles and the accessible platform break the run; a grid doesn't know that.
-4. **Distance.** "Nearest acceptable block" = shortest path over walking connections between sections (`ANY SHORTEST`), not distance on a picture.
+4. **Distance.** "Nearest acceptable block" = fewest sections away in the section adjacency graph (`ANY SHORTEST`), not distance on a picture.
 
 ## Judge path (under 5 minutes)
 
@@ -30,10 +30,10 @@ Tickets often go on sale before the production design is final. When the rig is 
 | 1:00 | **Propose reseats** | Blue leader lines sweep to the new blocks: `6 moved together · 0 upgraded · 1 needs a decision`. |
 | 1:30 | Click the **wheelchair party** row (O-10025) | Why drawer: kill chain fixture → seat → ticket → order → customer; the new accessible + companion pair (`NEXT_TO`) in Section 105; the 1-hop section path 104 → 105; the exact Cypher, its parameters and timing. |
 | 2:30 | Click the **party of 6** (O-10003, Needs decision) | No block of 6 at Gold or better. Every candidate run counted under the rule it fails; the best lower-tier option (Section 103, Silver). A person decides. |
-| 3:00 | **Console** (top right) → an example → **Run** | Table, or the Path tab for path results; elapsed ms. Try "Runaway query (press Stop)" → **Stop** (the engine is restarted and the data reloaded in about a second). |
+| 3:00 | **Console** (top right) → "Search notes + affected only" → **Run** | Full-text search on order notes chained with a graph walk to killed seats, in one statement. Other examples show tables or paths (Path tab). Try "Runaway query (press Stop)" → **Stop** (the engine is restarted and the data reloaded in about a second). |
 | 4:00 | **Holds** tab; **Export** | Two sold seats under exclusive holds, one through a section hold, one through a row hold, each with its coverage path. Plan CSV and kill sheet CSV. |
 
-Also try S2 (stage thrust, 18 orders) and S3 (sound desk: the block next door is under a sponsor hold on the whole section, so parties go to the floor as upgrades; a wheelchair party of 5 has no accessible block and needs a decision).
+Also try S2 (stage thrust, 18 orders; two parties of 6 need a decision and get different lower-tier suggestions) and S3 (sound desk in Section 109: the empty Section 110 next door is under a sponsor hold on the whole section, so the four Silver parties move to Silver blocks in 101–102 rather than being upgraded to the floor; a wheelchair party of 5 has no accessible block and needs a decision).
 
 ## Run it locally (no build step)
 
@@ -81,15 +81,16 @@ spikes/                            day-1 feasibility spikes (kept for the record
 
 Nodes: `Venue`, `PriceTier`, `Section`, `Row`, `Seat`, `Fixture`, `Hold`, `Customer`, `Order`, `Ticket`, `Plan`. Relationships: `IN` (seat→row→section→venue), `PRICED_AS`, `NEXT_TO` (within a row, never across an aisle), `ADJACENT_TO` (sections), `KILLS`, `COVERS`, `PLACED`, `HAS`, `FOR`, `MOVED_TO`, `IN_PLAN`, `NEEDS_DECISION`. Indexes on every id, `Seat(state)`, and a full-text index on `Order.notes`. Max degree in the graph is 48.
 
-### Reseat rules (r1)
+### Reseat rules (r2)
 
 Processing order: wheelchair parties first, then larger parties, then earlier purchase, then order id. For each affected order the planner runs one candidate query (shown in the Why drawer) and takes the first row:
 
 - **Together:** the whole party (k = party size) on k seats in one row linked by `NEXT_TO`. Unaffected seats of a partly killed order count as available for that order, and a run that keeps them is preferred, so a party keeps the seats it can.
-- **No downgrade:** target tier same or better. Otherwise **Needs decision** (`NO_RUN_SAME_OR_BETTER_TIER`) with the best lower-tier block as a suggestion. Never assigned silently.
+- **No downgrade:** target tier same or better. Otherwise **Needs decision** (`NO_RUN_SAME_OR_BETTER_TIER`). Never assigned silently.
+- **Suggestions (R9):** after all moves, in processing order, each Needs-decision party gets the block with the smallest tier drop as an advisory suggestion. Suggestions never use a seat moved in the plan or suggested to an earlier party, and create no move.
 - **Accessibility:** a wheelchair party needs a run starting on an accessible seat and containing a companion seat, else `NO_ACCESSIBLE_RUN`. Other parties are never placed on accessible or companion seats.
 - **Free only:** not sold, not killed, not under an active exclusive hold on the seat, its row or its section; not given to an earlier order in the same plan.
-- **Preference:** fewest section hops; then more of the party's own seats kept; then same tier before an upgrade; then closer to the stage; then lowest seat id.
+- **Preference:** same tier first; if an upgrade is needed, the smallest one; then fewest sections away; then more of the party's own seats kept; then closer to the stage; then lowest seat id. A box office gives comparable seats before it gives away higher-priced inventory.
 - **Deterministic:** same data + same scenarios → byte-identical plan (tested, also in the browser against the golden files).
 
 It is a greedy, explainable plan, not a global optimum.
@@ -103,7 +104,7 @@ Relate WASM **1.5.0** (`@relate/relate-wasm`, pinned and vendored), in a dedicat
 - Only APIs present in the published 1.5.0 package are used (checked against its `relate.d.ts`). Not used because not in 1.5.0: browser transactions, `classify`, `options`.
 - Relate WASM has no statement timeout in the browser, so the app runs it in a worker and **Stop** terminates the worker and reloads the seed.
 
-## Relate CLI and MCP (optional, not verified yet)
+## Relate CLI and MCP (optional, unverified, not part of the demo)
 
 The same `venue.json` and `.cypher` files are written to work with the Relate CLI 1.5.x. **The team has not run these yet** (the CLI is distributed outside npm and was not installed on the dev machine).
 

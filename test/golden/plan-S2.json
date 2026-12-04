@@ -1,6 +1,6 @@
 {
  "scenario": "S2",
- "rulesVersion": "r1",
+ "rulesVersion": "r2",
  "summary": {
   "affected": 18,
   "people": 49,
@@ -90,19 +90,19 @@
    "hopPath": null,
    "suggestion": {
     "seats": [
-     "102-A-15",
-     "102-A-16",
-     "102-A-17",
-     "102-A-18",
-     "102-A-19",
-     "102-A-20"
+     "101-E-8",
+     "101-E-9",
+     "101-E-10",
+     "101-E-11",
+     "101-E-12",
+     "101-E-13"
     ],
-    "section": "102",
+    "section": "101",
     "tier": "SILVER",
     "sectionHops": 1,
     "hopPath": [
      "FL-B",
-     "102"
+     "101"
     ]
    },
    "census": {

@@ -1,12 +1,12 @@
 {
  "scenario": "S3",
- "rulesVersion": "r1",
+ "rulesVersion": "r2",
  "summary": {
   "affected": 5,
   "people": 19,
   "moved": 4,
-  "movedSameTier": 0,
-  "upgraded": 4,
+  "movedSameTier": 4,
+  "upgraded": 0,
   "kept": 0,
   "needsDecision": 1,
   "byReason": {
@@ -15,8 +15,8 @@
   "byTier": {
    "SILVER": {
     "affected": 5,
-    "sameTier": 0,
-    "upgraded": 4,
+    "sameTier": 4,
+    "upgraded": 0,
     "needsDecision": 1
    }
   }
@@ -64,18 +64,20 @@
     "109-U-10"
    ],
    "newSeats": [
-    "FL-A-A-1",
-    "FL-A-A-2",
-    "FL-A-A-3",
-    "FL-A-A-4"
+    "101-A-11",
+    "101-A-12",
+    "101-A-13",
+    "101-A-14"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "101"
    ],
    "suggestion": null,
    "census": null
@@ -94,18 +96,20 @@
     "109-T-10"
    ],
    "newSeats": [
-    "FL-A-E-1",
-    "FL-A-E-2",
-    "FL-A-E-3",
-    "FL-A-E-4"
+    "102-A-15",
+    "102-A-16",
+    "102-A-17",
+    "102-A-18"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "102"
    ],
    "suggestion": null,
    "census": null
@@ -123,17 +127,19 @@
     "109-T-6"
    ],
    "newSeats": [
-    "FL-A-F-10",
-    "FL-A-F-11",
-    "FL-A-F-12"
+    "102-A-1",
+    "102-A-2",
+    "102-A-3"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "102"
    ],
    "suggestion": null,
    "census": null
@@ -151,17 +157,19 @@
     "109-T-3"
    ],
    "newSeats": [
-    "FL-A-G-13",
-    "FL-A-G-14",
-    "FL-A-G-15"
+    "102-A-8",
+    "102-A-9",
+    "102-A-10"
    ],
    "oldTier": "SILVER",
-   "newTier": "PLAT",
+   "newTier": "SILVER",
    "kept": 0,
-   "sectionHops": 1,
+   "sectionHops": 3,
    "hopPath": [
     "109",
-    "FL-A"
+    "FL-A",
+    "FL-B",
+    "102"
    ],
    "suggestion": null,
    "census": null

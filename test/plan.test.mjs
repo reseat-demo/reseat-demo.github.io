@@ -214,3 +214,93 @@ test('M-13 run length k is the only text-built value and is whitelisted 1-8', as
   }
   assert.match(candidateQuery(4), /\{3\}/);
 });
+
+// ---- Draft 2 (rules r2) ----
+
+test('AC-07b the impact list is unchanged after Propose reseats (same rows, same order)', () => {
+  const svc = freshService();
+  svc.setScenarios(SCENARIOS['S1+S2+S3']);
+  const before = JSON.stringify(svc.impact().rows);
+  svc.plan();
+  assert.equal(JSON.stringify(svc.impact().rows), before);
+});
+
+for (const name of PLANS) {
+  test(`AC-18b R7 r2: no upgrade while a same-tier run exists; every upgrade is the smallest (${name})`, async () => {
+    const { betterRunExists } = await import('../docs/js/core/queries.js');
+    const { svc, plan } = planFor(name);
+    const rank = Object.fromEntries(svc.rows('MATCH (t:PriceTier) RETURN t.code AS c, t.rank AS r').map((x) => [x.c, x.r]));
+    for (const o of plan.orders.filter((x) => x.status === 'MOVED' && x.newTier !== x.oldTier)) {
+      // independent query (variable-length NEXT_TO, not the planner's QPP): any run in a
+      // tier between the new tier (exclusive) and the original tier (inclusive)?
+      const p = { orderId: o.order, own: o.params.own, reserved: o.params.reserved, minRank: rank[o.newTier], maxRank: rank[o.oldTier] };
+      const r = svc.rows(betterRunExists(o.party), p)[0];
+      assert.equal(r.exists, false, `${o.order} upgraded to ${o.newTier} although a closer-tier run exists`);
+    }
+  });
+}
+
+test('AC-18b S3: the four Silver parties from 109 stay Silver in 101-103; no upgrades', () => {
+  const { plan } = planFor('S3');
+  assert.equal(plan.summary.upgraded, 0);
+  for (const id of ['O-10007', 'O-10008', 'O-10009', 'O-10010']) {
+    const o = plan.orders.find((x) => x.order === id);
+    assert.equal(o.status, 'MOVED', id);
+    assert.equal(o.newTier, 'SILVER', id);
+    assert.ok(['101', '102', '103'].includes(o.newSection), `${id} in ${o.newSection}`);
+  }
+});
+
+test('AC-18b control: the independent check does see a same-tier run when one exists', async () => {
+  const { betterRunExists } = await import('../docs/js/core/queries.js');
+  const svc = freshService();
+  svc.setScenarios(['FX-S3']);
+  // before planning, 101-103 hold free Silver runs of 4 for O-10007 (home 109, Silver = rank 3)
+  const r = svc.rows(betterRunExists(4), { orderId: 'O-10007', own: [], reserved: [], minRank: 2, maxRank: 3 })[0];
+  assert.equal(r.exists, true);
+});
+
+for (const name of PLANS) {
+  test(`AC-18c R3b: no order without needsAccessible gets an accessible or companion seat (${name})`, () => {
+    const { svc } = planFor(name);
+    const bad = svc.rows(`MATCH (o:Order {needsAccessible: false})-[:HAS]->(:Ticket)-[:MOVED_TO]->(s:Seat)
+      WHERE s.accessible OR s.companion RETURN o.id AS order, s.id AS seat`);
+    assert.deepEqual(bad, []);
+  });
+}
+
+for (const name of PLANS) {
+  test(`AC-18 / R9 suggestions never overlap each other or moved seats, use the smallest tier drop, and replay (${name})`, async () => {
+    const { betterRunExists } = await import('../docs/js/core/queries.js');
+    const { svc, plan } = planFor(name);
+    const moved = new Set(plan.orders.flatMap((o) => (o.moves ?? []).map((m) => m.seat)));
+    const seen = new Map();
+    const rank = Object.fromEntries(svc.rows('MATCH (t:PriceTier) RETURN t.code AS c, t.rank AS r').map((x) => [x.c, x.r]));
+    for (const o of plan.orders.filter((x) => x.suggestion)) {
+      for (const s of o.suggestion.seats) {
+        assert.ok(!moved.has(s), `${o.order} suggestion ${s} is a moved seat`);
+        assert.ok(!seen.has(s), `${o.order} and ${seen.get(s)} share ${s}`);
+        seen.set(s, o.order);
+      }
+      // smallest available tier drop: no run in a tier between the original (exclusive)
+      // and the suggestion (exclusive), checked by the independent query
+      assert.ok(rank[o.suggestion.tier] > rank[o.oldTier], `${o.order} suggestion is lower tier`);
+      const sp = o.suggestionParams;
+      const between = svc.rows(betterRunExists(o.party), { orderId: o.order, own: sp.own, reserved: sp.reserved, minRank: rank[o.oldTier], maxRank: rank[o.suggestion.tier] - 1 })[0];
+      assert.equal(between.exists, false, `${o.order}: a smaller tier drop was available`);
+      // replay: the stored suggestion query + params give the same first row
+      const again = svc.rows(o.query, o.suggestionParams)[0];
+      assert.deepEqual(again.seats, o.suggestion.seats, o.order);
+      // advisory only: no MOVED_TO for a needs-decision order
+      const n = svc.rows('MATCH (:Order {id: $id})-[:HAS]->(:Ticket)-[m:MOVED_TO]->() RETURN count(m) AS n', { id: o.order })[0].n;
+      assert.equal(n, 0);
+    }
+  });
+}
+
+test('R9 S2: the two Platinum parties of 6 get different suggestions', () => {
+  const { plan } = planFor('S2');
+  const a = plan.orders.find((x) => x.order === 'O-10250').suggestion.seats;
+  const b = plan.orders.find((x) => x.order === 'O-10242').suggestion.seats;
+  assert.equal(a.filter((s) => b.includes(s)).length, 0);
+});
