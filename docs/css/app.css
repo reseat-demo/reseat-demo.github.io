@@ -114,7 +114,7 @@ svg.map { position: absolute; inset: 0; width: 100%; height: 100%; display: bloc
 .map[data-zoom="2"] .lod2, .map[data-zoom="3"] .lod2, .map[data-zoom="3"] .lod6 { display: inline; }
 .map .fixture rect.fp { fill: url(#hatch-ink); stroke: var(--ink); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .map .fixture rect.tape { fill: var(--tape); }
-.map .fixture text { fill: var(--tape-ink); font: 600 .7px var(--font-mono); dominant-baseline: central; }
+.map .fixture text { fill: var(--tape-ink); font: 600 .5px var(--font-mono); dominant-baseline: central; }
 .map .seats circle { stroke-width: 1.2px; vector-effect: non-scaling-stroke; transition: opacity .12s, fill .12s; }
 .map .s-free { fill: var(--surface); stroke: var(--seat-free); }
 .map .s-sold { fill: var(--seat-sold); stroke: none; }
@@ -131,6 +131,7 @@ svg.map { position: absolute; inset: 0; width: 100%; height: 100%; display: bloc
 .map .leader { fill: none; stroke: var(--new); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .map .leaders.many .leader { opacity: .5; }
 .map .leaders .leader.sel { opacity: 1; }
+.map .leaders.only .leader:not(.sel), .map .leaders.only .leader-tag { opacity: .12; }
 .map .leader-tag { fill: var(--new); font: 600 .9px var(--font-ui); }
 .map .hop-badge circle { fill: var(--new); }
 .map .hop-badge text { fill: var(--new-ink); font: 700 1px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
@@ -187,7 +188,7 @@ svg.map { position: absolute; inset: 0; width: 100%; height: 100%; display: bloc
 .why-link { color: var(--new); font-weight: 600; font-size: 13px; }
 
 .holds-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
-.hold-row { border: 1px solid var(--line); border-radius: var(--r-2); padding: var(--s3); background: var(--surface); cursor: pointer; width: 100%; text-align: left; }
+.hold-row { border: 1px solid var(--line); border-radius: var(--r-2); padding: var(--s3); background: var(--surface); cursor: pointer; width: 100%; text-align: left; min-width: 0; overflow: hidden; }
 .hold-row:hover { border-color: var(--ink-2); }
 .hold-row .h1 { font-weight: 600; margin-bottom: var(--s2); }
 
@@ -215,7 +216,7 @@ svg.map { position: absolute; inset: 0; width: 100%; height: 100%; display: bloc
 .drawer header { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
 .drawer header h2 { margin: 0; font-size: 16px; line-height: 24px; flex: 1; outline: none; }
 .drawer .cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
-.drawer .lanes { overflow: auto; padding: var(--s3) var(--s4); display: grid; gap: var(--s3); align-content: start; }
+.drawer .lanes { overflow: auto; padding: var(--s2) var(--s4); display: grid; gap: var(--s1); align-content: start; }
 .drawer .lanes h3 { margin: 0 0 var(--s1); }
 .drawer .lanes p { margin: 0 0 var(--s1); }
 .drawer .cypher { border-left: 1px solid var(--line); padding: var(--s3); overflow: auto; display: flex; flex-direction: column; gap: var(--s2); }

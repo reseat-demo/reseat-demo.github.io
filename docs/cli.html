@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'">
+<title>Reseat · run it without the browser engine</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main class="tabpanel">
+<h1>Run Reseat without the browser engine</h1>
+<p>If Relate could not start in this browser, the same graph and the same Cypher files run in two other ways. Both use the files in this site's folder (<code class="mono">data/venue.json</code>, <code class="mono">cypher/load.cypher</code>).</p>
+<h2>1. Node.js (same WASM bundle, no install beyond Node 22)</h2>
+<pre class="code">git clone &lt;this repository&gt;
+cd reseat
+npm test        # loads the graph headless and checks every scenario against the golden answers</pre>
+<h2>2. Relate CLI 1.5.x (optional)</h2>
+<p>Install the CLI from relatedb.ai or Homebrew. The CLI sends telemetry by default; switch it off first with <code class="mono">relate telemetry off</code> or set <code class="mono">DO_NOT_TRACK=1</code>.</p>
+<pre class="code">DO_NOT_TRACK=1 relate -d reseat.rl --fetch-params venue=docs/data/venue.json &lt; docs/cypher/load.cypher
+DO_NOT_TRACK=1 relate -d reseat.rl --json &lt; docs/cypher/impact-s1.cypher</pre>
+<p>Not yet verified by the team on a machine with the CLI installed. See the README.</p>
+<p>Supported browsers for the in-tab demo: Chrome, Edge and Firefox 120 or newer, Safari 17 or newer, on a desktop.</p>
+<p><a href="./">Back to the demo</a></p>
+</main>
+</body>
+</html>

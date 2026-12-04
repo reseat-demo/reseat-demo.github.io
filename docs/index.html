@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Reseat · Corniche Arena (synthetic demo)</title>
+<meta name="description" content="When a production change kills sold seats, find every affected order and propose reseats. Runs Relate (graph database) in your browser.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app/main.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span class="brand">Reseat</span>
+    <span class="event" id="event">Corniche Arena</span>
+    <span class="chip num" id="chip" data-state="loading" role="status"><span class="dot" aria-hidden="true"></span><span id="chip-text">Loading Relate (WASM) into this tab…</span></span>
+    <nav class="viewtabs" aria-label="View"><a href="#/" id="nav-ws" aria-current="page">Workspace</a><a href="#/console" id="nav-console">Console</a></nav>
+    <details class="export" id="export">
+      <summary class="btn" aria-label="Export">Export ▾</summary>
+      <div class="menu">
+        <button class="btn" id="exp-plan" disabled title="Propose reseats first">Export plan CSV</button>
+        <button class="btn" id="exp-kill" disabled title="Switch on a production change first">Kill sheet CSV</button>
+      </div>
+    </details>
+  </header>
+  <div class="progress" aria-hidden="true"><div id="progress"></div></div>
+  <div class="banner">Synthetic venue, people and orders. No real customer data.<span class="narrow-note">Best on a desktop screen.</span></div>
+
+  <main class="workspace" id="view-workspace">
+    <aside class="rail" aria-label="Production changes">
+      <section>
+        <h2 class="label" id="pc-h">Production changes</h2>
+        <ul class="switches" id="switches" aria-labelledby="pc-h"></ul>
+      </section>
+      <details class="killbox" id="killbox">
+        <summary>+ Kill seats by id</summary>
+        <label for="kill-ids" class="sr-only">Seat ids to kill</label>
+        <textarea id="kill-ids" spellcheck="false" placeholder="104-A-1 104-A-2 …&#10;or click seats on the map" aria-describedby="kill-err"></textarea>
+        <div class="row"><button class="btn" id="kill-apply">Apply</button><button class="btn quiet" id="kill-clear">Clear custom kill</button></div>
+        <div class="field-error" id="kill-err" role="alert"></div>
+      </details>
+      <section class="try" aria-labelledby="try-h">
+        <h2 class="label" id="try-h">Try this</h2>
+        <ol id="try">
+          <li data-step="s1">Switch on S1</li>
+          <li data-step="propose">Propose reseats</li>
+          <li data-step="why">Why on the wheelchair party</li>
+        </ol>
+      </section>
+    </aside>
+
+    <section class="mapcol" aria-label="Seat map">
+      <div id="ws-notice"></div>
+      <div class="mapwrap" id="mapwrap">
+        <svg class="map" id="map" role="img" aria-label="Seat map of Corniche Arena" data-zoom="1"></svg>
+      </div>
+      <div class="mapbar">
+        <div class="legend" aria-label="Legend">
+          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".6" fill="var(--surface)" stroke="var(--seat-free)" stroke-width=".2"/></svg>free</span>
+          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".7" fill="var(--seat-sold)"/></svg>sold</span>
+          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".7" fill="var(--seat-sold)"/><path d="M-.7,-.7L.7,.7M.7,-.7L-.7,.7" stroke="var(--kill)" stroke-width=".3"/></svg>killed</span>
+          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><defs><pattern id="lg-h" width=".4" height=".4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2=".4" stroke="var(--hold)" stroke-width=".18"/></pattern></defs><circle r=".6" fill="url(#lg-h)" stroke="var(--hold)" stroke-width=".2"/></svg>held</span>
+          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".7" fill="var(--new)"/><circle r=".25" fill="var(--new-ink)"/></svg>new seat</span>
+        </div>
+        <div class="scalebar" aria-hidden="true"><svg id="scalebar" width="120" height="14"></svg><span id="scale-text">0 – 10 m</span></div>
+        <div class="zoom">
+          <button class="btn icon" id="zoom-out" aria-label="Zoom out">−</button>
+          <button class="btn icon" id="zoom-in" aria-label="Zoom in">+</button>
+          <button class="btn" id="zoom-fit">Fit</button>
+        </div>
+      </div>
+      <section class="drawer" id="drawer" hidden aria-labelledby="why-title" role="region"></section>
+    </section>
+
+    <aside class="panel" aria-label="Orders and holds">
+      <div class="tabs" role="tablist" aria-label="Panel">
+        <button role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Orders</button>
+        <button role="tab" id="tab-holds" aria-controls="panel-holds" aria-selected="false" tabindex="-1">Holds</button>
+      </div>
+      <div class="tabpanel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders"></div>
+      <div class="tabpanel" role="tabpanel" id="panel-holds" aria-labelledby="tab-holds" hidden></div>
+    </aside>
+  </main>
+
+  <main class="console" id="view-console" hidden>
+    <aside class="examples" aria-labelledby="ex-h">
+      <h2 class="label" id="ex-h">Examples</h2>
+      <ul id="examples"></ul>
+    </aside>
+    <section class="main" aria-label="Cypher console">
+      <div id="console-notice"></div>
+      <div class="editor">
+        <label class="label" for="cy">Cypher</label>
+        <textarea class="cy" id="cy" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <label class="label" for="params">Params (JSON)</label>
+        <input class="params" id="params" spellcheck="false" value="{}">
+        <div class="bar">
+          <button class="btn primary" id="run">Run <span class="muted" aria-hidden="true">⌘↵</span></button>
+          <button class="btn" id="stop" hidden>Stop</button>
+          <button class="btn" id="reset">Reset data</button>
+          <span class="grow"></span>
+          <span class="muted num" id="console-ms"></span>
+        </div>
+        <div class="err" id="console-err" role="alert"></div>
+      </div>
+      <div class="result" id="result">
+        <div class="tabs" role="tablist" id="result-tabs" hidden>
+          <button role="tab" id="rt-table" aria-selected="true">Table</button>
+          <button role="tab" id="rt-path" aria-selected="false" tabindex="-1">Path</button>
+        </div>
+        <div id="result-body"></div>
+      </div>
+    </section>
+  </main>
+  <div aria-live="polite" class="sr-only" id="live"></div>
+</div>
+</body>
+</html>

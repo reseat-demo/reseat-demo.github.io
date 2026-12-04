@@ -143,11 +143,11 @@ export function generate() {
   const layout = {
     'FL-A': { x: -13.75, y: 3, dir: 'down' }, 'FL-B': { x: 1.25, y: 3, dir: 'down' },
     // right side (101 nearest the stage): rows grow outwards (+x), seat 1 nearest the stage
-    '101': { x: 17, y: 0, dir: 'right' }, '102': { x: 17, y: 13.5, dir: 'right' }, '103': { x: 17, y: 27, dir: 'right' },
+    '101': { x: 17, y: 0, dir: 'right' }, '102': { x: 17, y: 15, dir: 'right' }, '103': { x: 17, y: 30, dir: 'right' },
     // back, facing the stage: rows grow away from the stage (+y), seat 1 on the viewer's left
-    '107': { x: -26.25, y: 42, dir: 'down' }, '106': { x: -12.75, y: 42, dir: 'down' }, '105': { x: 0.75, y: 42, dir: 'down' }, '104': { x: 14.25, y: 42, dir: 'down' },
+    '107': { x: -26.25, y: 46, dir: 'down' }, '106': { x: -12.75, y: 46, dir: 'down' }, '105': { x: 0.75, y: 46, dir: 'down' }, '104': { x: 14.25, y: 46, dir: 'down' },
     // left side (110 nearest the stage): rows grow outwards (-x)
-    '110': { x: -17, y: 0, dir: 'left' }, '109': { x: -17, y: 13.5, dir: 'left' }, '108': { x: -17, y: 27, dir: 'left' },
+    '110': { x: -17, y: 0, dir: 'left' }, '109': { x: -17, y: 15, dir: 'left' }, '108': { x: -17, y: 30, dir: 'left' },
   };
   const r2 = (n) => Math.round(n * 100) / 100;
 

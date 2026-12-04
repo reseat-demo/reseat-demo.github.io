@@ -95,7 +95,7 @@ export class EngineClient {
   }
 
   #onMessage(msg) {
-    if (msg.type === 'progress') return this.onProgress(msg.stage);
+    if (msg.type === 'progress') return this.onProgress(msg);
     if (msg.type === 'ready') return;
     const p = this.pending.get(msg.id);
     if (!p) return;

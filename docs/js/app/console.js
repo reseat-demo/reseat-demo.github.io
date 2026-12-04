@@ -1,0 +1,160 @@
+// Cypher console (US-06): examples, Run / Stop / Reset data, table + path view.
+import { h, $, clear } from './dom.js';
+import { ms, secs } from './format.js';
+import { renderLane, fromRelatePath } from './chain.js';
+import { StoppedError } from '../engine/client.js';
+
+const MAX_ROWS = 500;
+const MAX_PATHS = 20;
+
+export function initConsole({ getClient, onStopped, onReset, took, notice }) {
+  let running = false;
+  let last = null;
+  let view = 'table';
+
+  loadExamples();
+
+  async function loadExamples() {
+    const ul = $('#examples');
+    try {
+      const index = await fetch('cypher/examples/index.json').then((r) => r.json());
+      for (const ex of index) {
+        ul.append(h('li', {}, h('button', {
+          text: ex.title,
+          onclick: async () => {
+            const text = await fetch(`cypher/examples/${ex.file}`).then((r) => r.text());
+            const m = text.match(/^\/\/ params: (\{.*\})\s*$/m);
+            $('#cy').value = text;
+            $('#params').value = m ? m[1] : '{}';
+            $('#cy').focus();
+          },
+        })));
+      }
+      if (!$('#cy').value) {
+        const first = await fetch(`cypher/examples/${index[0].file}`).then((r) => r.text());
+        $('#cy').value = first;
+      }
+    } catch {
+      ul.append(h('li', { class: 'muted', text: 'Examples could not be loaded.' }));
+    }
+  }
+
+  async function run() {
+    if (running) return;
+    const query = $('#cy').value;
+    let params = {};
+    const err = $('#console-err');
+    err.textContent = '';
+    try {
+      const raw = $('#params').value.trim();
+      params = raw ? JSON.parse(raw) : {};
+      if (typeof params !== 'object' || Array.isArray(params) || params === null) throw new Error('params must be a JSON object');
+    } catch (e) {
+      err.textContent = `Params are not valid JSON: ${e.message}`;
+      return;
+    }
+    running = true;
+    $('#stop').hidden = false;
+    $('#run').disabled = true;
+    $('#console-ms').textContent = 'running…';
+    clear($('#console-notice'));
+    try {
+      const { env, render } = await getClient().call('console', { query, params }, { timeoutMs: 0 });
+      if (env.error) {
+        err.textContent = `Relate said: ${env.error}`;
+        $('#result').classList.add('stale');
+        $('#console-ms').textContent = '';
+      } else {
+        last = { env, render };
+        $('#result').classList.remove('stale');
+        $('#console-ms').textContent = `${env.rows.length} rows · ${ms(env.elapsed_ms)}`;
+        took(env.elapsed_ms);
+        draw();
+      }
+    } catch (e) {
+      if (!(e instanceof StoppedError)) err.textContent = `Relate said: ${e.message}`;
+    } finally {
+      running = false;
+      $('#stop').hidden = true;
+      $('#run').disabled = false;
+    }
+  }
+
+  async function stop() {
+    const t0 = performance.now();
+    $('#console-ms').textContent = 'stopping…';
+    try {
+      await getClient().restart('stop');
+      await onStopped();
+      notice('#console-notice', 'info', `Query stopped. The engine was restarted and the data reloaded (${secs(performance.now() - t0)}).`);
+    } catch (e) {
+      notice('#console-notice', 'error', `Restart failed: ${e.message}`);
+    }
+    $('#console-ms').textContent = '';
+  }
+
+  async function reset() {
+    try {
+      const t0 = performance.now();
+      const info = await getClient().call('resetData', {}, { timeoutMs: 30000 });
+      await onReset(info);
+      notice('#console-notice', 'info', `Data reset to the seed: ${info.nodes.toLocaleString('en-US')} nodes, ${info.relationships.toLocaleString('en-US')} relationships (${secs(performance.now() - t0)}). Scenarios are off.`);
+    } catch (e) {
+      notice('#console-notice', 'error', `Reset failed: ${e.message}`);
+    }
+  }
+
+  function pathsOf(env) {
+    const out = [];
+    for (const row of env.rows) {
+      for (const c of env.columns) {
+        const v = row[c];
+        if (Array.isArray(v) && v.length && v[0]?.kind === 'node' && v.some((x) => x?.kind === 'relationship')) out.push(v);
+      }
+      if (out.length >= MAX_PATHS) break;
+    }
+    return out;
+  }
+
+  function draw() {
+    const body = $('#result-body');
+    clear(body);
+    if (!last) return;
+    const { env } = last;
+    const paths = pathsOf(env);
+    $('#result-tabs').hidden = paths.length === 0;
+    if (!paths.length) view = 'table';
+    $('#rt-table').setAttribute('aria-selected', String(view === 'table'));
+    $('#rt-path').setAttribute('aria-selected', String(view === 'path'));
+    if (view === 'path') {
+      body.append(h('p', { class: 'muted', text: `${paths.length} path${paths.length === 1 ? '' : 's'}${paths.length >= MAX_PATHS ? ' (first 20)' : ''}` }));
+      for (const p of paths) body.append(renderLane(fromRelatePath(p), { title: 'Result path' }));
+      return;
+    }
+    const table = h('table', { class: 'grid' });
+    table.append(h('thead', {}, h('tr', {}, ...env.columns.map((c) => h('th', { scope: 'col', text: c })))));
+    const tb = h('tbody');
+    for (const row of env.rows.slice(0, MAX_ROWS)) tb.append(h('tr', {}, ...env.columns.map((c) => h('td', { dir: 'auto', text: cell(row[c]) }))));
+    table.append(tb);
+    body.append(table);
+    if (!env.rows.length) body.append(h('p', { class: 'muted', text: 'No rows.' }));
+    if (env.rows.length > MAX_ROWS) body.append(h('p', { class: 'muted', text: `Showing ${MAX_ROWS} of ${env.rows.length} rows.` }));
+  }
+
+  function cell(v) {
+    if (v === null || v === undefined) return 'null';
+    if (Array.isArray(v) && v[0]?.kind) return v.map((x) => (x.kind === 'node' ? `(${x.properties?.id ?? x.id})` : `-[:${x.type}]-`)).join('');
+    if (typeof v === 'object' && v.kind === 'node') return `(:${v.labels.join(':')} ${v.properties?.id ?? ''})`;
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v);
+  }
+
+  $('#run').addEventListener('click', run);
+  $('#stop').addEventListener('click', stop);
+  $('#reset').addEventListener('click', reset);
+  $('#rt-table').addEventListener('click', () => { view = 'table'; draw(); });
+  $('#rt-path').addEventListener('click', () => { view = 'path'; draw(); });
+  $('#cy').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run(); }
+  });
+}

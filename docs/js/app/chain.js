@@ -6,8 +6,8 @@ import { h, s } from './dom.js';
 import { seatLabel } from './format.js';
 
 const STEP = 136;
-const H = 92;
-const CY = 50;
+const H = 84;
+const CY = 44;
 
 // Relate path value ([node, rel, node, ...]) -> { nodes, edges }
 export function fromRelatePath(path) {
@@ -27,7 +27,7 @@ export function toLaneNode(n) {
   const label = n.labels?.[0] ?? 'Node';
   const p = n.properties || {};
   switch (label) {
-    case 'Fixture': return { label, id: p.id, title: (p.name || p.id).toUpperCase(), sub: p.scenario ? `${p.scenario}` : '' };
+    case 'Fixture': return { label, id: p.id, title: (p.name || p.id).replace(/\s*\(.*\)$/, '').toUpperCase(), sub: p.scenario ? `${p.scenario}` : '' };
     case 'Seat': return { label, id: p.id, title: seatLabel(p.id), sub: p.accessible ? 'wheelchair' : p.companion ? 'companion' : p.state ?? '', state: p.state, accessible: p.accessible };
     case 'Ticket': return { label, id: p.id, title: p.id, sub: 'ticket' };
     case 'Order': return { label, id: p.id, title: p.id, sub: p.partySize ? `party of ${p.partySize}` : 'order' };
@@ -50,7 +50,8 @@ export function renderLane(chain, opts = {}) {
   svg.append(s('title', { id: `${id}-t`, text: opts.title || 'Path' }));
   const defs = s('defs');
   defs.append(
-    s('marker', { id: `${id}-arr`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, s('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'context-stroke' })),
+    ...[['ink', 'var(--ink-2)'], ['new', 'var(--new)'], ['kill', 'var(--kill)']].map(([k, c]) =>
+      s('marker', { id: `${id}-arr-${k}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, s('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }))),
     s('pattern', { id: 'lane-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, s('rect', { width: 6, height: 6, fill: 'var(--surface)' }), s('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: 'var(--ink)', 'stroke-width': 1 })),
     s('pattern', { id: 'lane-hatch-hold', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, s('rect', { width: 5, height: 5, fill: 'var(--surface)' }), s('line', { x1: 0, y1: 0, x2: 0, y2: 5, stroke: 'var(--hold)', 'stroke-width': 1 })),
   );
@@ -59,10 +60,11 @@ export function renderLane(chain, opts = {}) {
   // edges first (under nodes)
   edges.forEach((e, i) => {
     const x1 = cx(i) + 40, x2 = cx(i + 1) - 40;
-    const cls = `edge${opts.answer && e.answer !== false ? '' : ''}${e.tone ? ' ' + e.tone : ''}`;
+    const cls = `edge${e.tone ? ' ' + e.tone : ''}`;
     const line = s('line', { class: cls, x1, y1: CY, x2, y2: CY });
-    if (e.forward) line.setAttribute('marker-end', `url(#${id}-arr)`);
-    else line.setAttribute('marker-start', `url(#${id}-arr)`);
+    const m = `url(#${id}-arr-${e.tone || 'ink'})`;
+    if (e.forward) line.setAttribute('marker-end', m);
+    else line.setAttribute('marker-start', m);
     svg.append(line, s('text', { class: 'edge-label', x: (x1 + x2) / 2, y: CY - 8, text: e.type }));
   });
   nodes.forEach((n, i) => svg.append(nodeShape(n, cx(i), opts)));

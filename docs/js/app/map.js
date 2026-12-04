@@ -89,11 +89,11 @@ export class SeatMap {
       if (!box) box = this.bbox(killedSeatIds.filter(Boolean), 0.4); // custom: hull of its seats
       if (!box) continue;
       const label = `${f.kind === 'custom' ? 'CUSTOM KILL' : f.name.replace(/\s*\(.*\)$/, '').toUpperCase()} · ${f.scenario}`;
-      const tw = Math.max(4, label.length * 0.45 + 0.8);
+      const tw = label.length * 0.33 + 0.6;
       this.gFixtures.append(s('g', { class: 'fixture' },
         s('rect', { class: 'fp', x: box.x, y: box.y, width: box.w, height: box.h }),
-        s('rect', { class: 'tape', x: box.x, y: box.y - 1.1, width: tw, height: 1 }),
-        s('text', { x: box.x + 0.4, y: box.y - 0.6, text: label })));
+        s('rect', { class: 'tape', x: box.x, y: box.y + box.h + 0.15, width: tw, height: 0.75 }),
+        s('text', { x: box.x + 0.3, y: box.y + box.h + 0.53, text: label })));
     }
   }
 
@@ -229,19 +229,23 @@ export class SeatMap {
     this.leaders ??= new Map();
     this.leaders.set(order, p);
     if (animate && !reducedMotion()) {
-      const L = p.getTotalLength();
-      p.style.strokeDasharray = `${L}`;
+      // non-scaling stroke: dash lengths are in screen pixels
+      const scale = this.svg.getScreenCTM()?.a || 1;
+      const L = Math.ceil(p.getTotalLength() * scale) + 8;
+      p.style.strokeDasharray = `${L} ${L}`;
       p.style.strokeDashoffset = `${L}`;
       p.getBoundingClientRect();
       p.style.transition = 'stroke-dashoffset 220ms ease-out';
       p.style.strokeDashoffset = '0';
+      setTimeout(() => { p.style.strokeDasharray = ''; p.style.strokeDashoffset = ''; p.style.transition = ''; }, 260);
     }
     this.gLeaders.classList.toggle('many', this.leaders.size > 10);
     return p;
   }
 
-  selectLeader(order) {
+  selectLeader(order, only = false) {
     for (const [o, p] of this.leaders ?? []) p.classList.toggle('sel', o === order);
+    this.gLeaders.classList.toggle('only', !!(only && order));
   }
 
   hopBadge(sectionId, hops) {
@@ -301,6 +305,7 @@ export class SeatMap {
   }
 
   fit() {
+    if (!this.bounds) return;
     this.zoom = 0;
     this.setView(this.bounds, true);
   }
@@ -335,6 +340,7 @@ export class SeatMap {
   metresPerPx() {
     const r = this.svg.getBoundingClientRect();
     const v = this.vb ?? this.bounds;
+    if (!v || !r.width || !r.height) return NaN;
     return Math.max(v.w / r.width, v.h / r.height);
   }
 }

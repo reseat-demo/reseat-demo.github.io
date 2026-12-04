@@ -10,13 +10,15 @@ let svc = null;
 let db = null;
 let dead = false;
 let testHooks = false;
+let seed = null;
 
 const OPS = {
   async boot({ dataUrl, loadUrl, wasmUrl, hooks }) {
     testHooks = !!hooks;
     const t0 = performance.now();
-    post({ type: 'progress', stage: 'wasm' });
-    await init({ module_or_path: new URL(wasmUrl, self.location.href) });
+    post({ type: 'progress', stage: 'wasm', loaded: 0, total: WASM_BYTES });
+    const bytes = await fetchWithProgress(new URL(wasmUrl, self.location.href), (loaded) => post({ type: 'progress', stage: 'wasm', loaded, total: WASM_BYTES }));
+    await init({ module_or_path: bytes });
     const tWasm = performance.now();
     post({ type: 'progress', stage: 'data' });
     const [venue, load] = await Promise.all([
@@ -24,13 +26,15 @@ const OPS = {
       fetchOk(loadUrl).then((r) => r.text()),
     ]);
     const tData = performance.now();
-    post({ type: 'progress', stage: 'graph' });
+    post({ type: 'progress', stage: 'graph', nodes: venue.meta.counts });
     db = new RelateDb();
     svc = new ReseatService(db);
+    seed = { venue, load };
     const l = svc.load(venue, load);
     return { ...svc.info(), wasmMs: tWasm - t0, fetchMs: tData - tWasm, loadMs: l.ms, totalMs: performance.now() - t0 };
   },
   info: () => svc.info(),
+  resetData: () => { const r = svc.reset(seed.venue, seed.load); return { ...svc.info(), loadMs: r.ms }; },
   fixtures: () => svc.fixtures(),
   setScenarios: ({ ids }) => svc.setScenarios(ids),
   customKill: ({ text }) => svc.customKill(text),
@@ -63,6 +67,29 @@ const OPS = {
     throw new WebAssembly.RuntimeError('unreachable (simulated trap from test hook)');
   },
 };
+
+// Size of relate_bg.wasm 1.5.0 (uncompressed), for the progress line.
+const WASM_BYTES = 7337548;
+
+async function fetchWithProgress(url, onProgress) {
+  const r = await fetchOk(url);
+  if (!r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
+  const reader = r.body.getReader();
+  const chunks = [];
+  let loaded = 0, last = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.length;
+    if (loaded - last > 256 * 1024) { last = loaded; onProgress(loaded); }
+  }
+  onProgress(loaded);
+  const out = new Uint8Array(loaded);
+  let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
+}
 
 async function fetchOk(url) {
   const r = await fetch(url);
