@@ -89,6 +89,9 @@ const PLANTED = [
   { sec: '106', row: 'A', from: 12, to: 12, tag: 'HOLD-row-conflict' },
 ];
 
+// Rows held from the start (production hold), so not on sale.
+const UNSOLD_ROWS = new Set(['106-A']);
+
 const SCENARIOS = [
   { id: 'S1', fixture: 'FX-S1', name: 'Camera platform (Sec 104)', kind: 'camera',
     kills: [['104', ['S', 'T', 'U'], 1, 8]] },
@@ -223,6 +226,11 @@ export function generate() {
     for (let ri = 0; ri < s.rows; ri++) {
       const rowId = `${s.id}-${ROW_LETTERS[ri]}`;
       const last = ri === s.rows - 1;
+      if (UNSOLD_ROWS.has(rowId)) {
+        // held before on-sale: only the planted conflict seat was sold
+        for (let n = 1; n <= s.seats; n++) if (!owner.has(`${rowId}-${n}`)) owner.set(`${rowId}-${n}`, 'FREE');
+        continue;
+      }
       const segs = [];
       if (s.aisleAfter) {
         if (last) segs.push([7, s.aisleAfter], [s.aisleAfter + 1, s.seats]);

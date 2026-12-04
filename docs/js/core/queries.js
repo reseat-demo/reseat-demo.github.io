@@ -206,7 +206,7 @@ ORDER BY order, ticket`;
 // ---- Hold pre-flight (S-01) ----
 export const PREFLIGHT_SOLD_UNDER_HOLD = `MATCH p = (h:Hold {active: true, exclusive: true})-[:COVERS]->()<-[:IN*0..2]-(s:Seat)<-[:FOR]-(:Ticket)<-[:HAS]-(o:Order)
 RETURN h.id AS hold, h.kind AS kind, h.holder AS holder, s.id AS seat, o.id AS order,
-       [n IN nodes(p) | coalesce(n.id, labels(n)[0])] AS path
+       [n IN nodes(p) | coalesce(n.id, labels(n)[0])] AS path, p AS chain
 ORDER BY seat, hold`;
 
 export const PREFLIGHT_DOUBLE_HOLD = `MATCH (h:Hold {active: true, exclusive: true})-[:COVERS]->()<-[:IN*0..2]-(s:Seat)

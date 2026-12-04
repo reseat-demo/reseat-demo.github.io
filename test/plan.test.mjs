@@ -1,0 +1,216 @@
+// US-03 / US-04: the reseat planner and its invariants (rules r1).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ReseatService } from '../docs/js/core/service.js';
+import { freshService, goldenText, planted, SCENARIOS } from './helpers.mjs';
+
+const preCache = new Map();
+function preState(name) {
+  if (!preCache.has(name)) { const s = freshService(); s.setScenarios(SCENARIOS[name]); preCache.set(name, s); }
+  return preCache.get(name);
+}
+const REASONS = new Set(['NO_RUN_SAME_OR_BETTER_TIER', 'NO_ACCESSIBLE_RUN']);
+const PLANS = ['S1', 'S2', 'S3', 'S1+S2+S3'];
+
+// Read-only tests share one planned store per scenario; tests that write use freshPlan.
+const cache = new Map();
+function planFor(name) {
+  if (!cache.has(name)) cache.set(name, freshPlan(name));
+  return cache.get(name);
+}
+function freshPlan(name) {
+  const svc = freshService();
+  svc.setScenarios(SCENARIOS[name]);
+  const impact = svc.impact();
+  const plan = svc.plan();
+  return { svc, impact, plan };
+}
+
+for (const name of PLANS) {
+  test(`AC-13 every affected order has exactly one outcome (${name})`, () => {
+    const { svc, impact, plan } = planFor(name);
+    assert.deepEqual(plan.orders.map((o) => o.order).sort(), impact.rows.map((r) => r.order).sort());
+    for (const o of plan.orders) {
+      if (o.status === 'MOVED') assert.equal(o.newSeats.length, o.party);
+      else { assert.equal(o.status, 'NEEDS_DECISION'); assert.ok(REASONS.has(o.reason), o.reason); }
+    }
+    // in the graph too: one IN_PLAN per order, NEEDS_DECISION only for those orders
+    const g = svc.rows(`MATCH (o:Order)-[:IN_PLAN]->(p:Plan) RETURN o.id AS order, EXISTS { (o)-[:NEEDS_DECISION]->(p) } AS nd ORDER BY order`);
+    assert.equal(g.length, plan.orders.length);
+    for (const r of g) assert.equal(r.nd, plan.orders.find((o) => o.order === r.order).status === 'NEEDS_DECISION');
+  });
+
+  test(`AC-14 R1 checked by a separate Cypher query: moved parties sit together in one row (${name})`, () => {
+    const { svc, plan } = planFor(name);
+    const rows = svc.checkR1();
+    assert.equal(rows.length, plan.orders.filter((o) => o.status === 'MOVED').length);
+    for (const r of rows) {
+      assert.equal(r.rowCount, 1, `${r.order} in one row`);
+      assert.equal(r.links, r.n - 1, `${r.order} consecutive by NEXT_TO`);
+    }
+  });
+
+  test(`AC-15 R2-R5 hold, checked from the graph (${name})`, () => {
+    const { svc, plan } = planFor(name);
+    const rows = svc.finalSeats();
+    const seen = new Map();
+    for (const r of rows) {
+      assert.ok(r.newRank <= r.oldRank, `R2 ${r.order} ${r.seat} tier`);
+      assert.equal(r.killed, false, `R4 ${r.seat} not killed`);
+      assert.equal(r.held, false, `R4 ${r.seat} not held`);
+      assert.deepEqual(r.soldToOthers, [], `R5 ${r.seat} not another order's seat`);
+      assert.ok(!seen.has(r.seat) || seen.get(r.seat) === r.order, `R5 ${r.seat} used twice`);
+      seen.set(r.seat, r.order);
+    }
+    // R3: accessible orders start on an accessible seat and include a companion seat; others use neither
+    for (const o of plan.orders.filter((x) => x.status === 'MOVED')) {
+      const mine = rows.filter((r) => r.order === o.order);
+      const first = mine.find((r) => r.seat === o.newSeats[0]);
+      if (o.accessible) {
+        assert.equal(first.accessible, true, `R3 ${o.order}`);
+        assert.ok(mine.some((r) => r.companion), `R3 companion ${o.order}`);
+      } else {
+        assert.ok(mine.every((r) => !r.accessible && !r.companion), `R3b ${o.order}`);
+      }
+    }
+    // R4 at the moment of assignment: every moved-to seat was free (or the order's own) before the plan
+    const pre = preState(name);
+    const states = new Map(pre.seatStates().map((s) => [s.id, s.state]));
+    for (const o of plan.orders.filter((x) => x.status === 'MOVED')) {
+      for (const s of o.newSeats) {
+        const own = o.oldSeats.includes(s);
+        assert.ok(own ? states.get(s) === 'sold' : states.get(s) === 'free', `R4 ${o.order} ${s} was ${states.get(s)}`);
+      }
+    }
+  });
+
+  test(`AC-16 processing order (R6) and preference (R7): plan = golden (${name})`, () => {
+    const { plan } = planFor(name);
+    assert.equal(ReseatService.planJson(plan) + '\n', goldenText(`plan-${name}.json`));
+  });
+}
+
+test('AC-16 R6 processing order: accessible first, then larger parties, then placedAt, then id', () => {
+  const { plan, impact } = planFor('S1+S2+S3');
+  const byId = new Map(impact.rows.map((r) => [r.order, r]));
+  const key = (o) => { const r = byId.get(o.order); return [r.accessible ? 0 : 1, -r.party, r.placedAt, r.order]; };
+  const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
+  for (let i = 1; i < plan.orders.length; i++) {
+    assert.equal(cmp(key(plan.orders[i - 1]), key(plan.orders[i])), -1, `rank ${i} before rank ${i + 1}`);
+    assert.equal(plan.orders[i].rank, i + 1);
+  }
+});
+
+test('AC-17 R8: planner twice from a fresh load gives byte-identical plan JSON', () => {
+  const a = ReseatService.planJson(freshPlan('S1+S2+S3').plan);
+  const b = ReseatService.planJson(freshPlan('S1+S2+S3').plan);
+  assert.equal(a, b);
+});
+
+test('AC-18 planted party that only fits at a lower tier: NEEDS_DECISION + suggestion, no MOVED_TO', () => {
+  const { svc, plan } = planFor('S1');
+  const o = plan.orders.find((x) => x.order === planted['S1-party6']);
+  assert.equal(o.status, 'NEEDS_DECISION');
+  assert.equal(o.reason, 'NO_RUN_SAME_OR_BETTER_TIER');
+  assert.ok(o.suggestion, 'has a suggestion');
+  assert.equal(o.suggestion.tier, 'SILVER');
+  assert.equal(o.suggestion.seats.length, 6);
+  const moved = svc.rows('MATCH (:Order {id: $id})-[:HAS]->(:Ticket)-[m:MOVED_TO]->() RETURN count(m) AS n', { id: o.order })[0].n;
+  assert.equal(moved, 0);
+});
+
+test('AC-19 planted wheelchair order whose only same-tier runs lack an accessible seat: NO_ACCESSIBLE_RUN', () => {
+  const { plan } = planFor('S3');
+  const o = plan.orders.find((x) => x.order === planted['S3-wheelchair5']);
+  assert.equal(o.status, 'NEEDS_DECISION');
+  assert.equal(o.reason, 'NO_ACCESSIBLE_RUN');
+  // same-tier runs of 5 exist; they fail only on accessibility
+  assert.ok(o.census.accessibility > 0);
+  assert.equal(o.census.fits ?? 0, 0);
+});
+
+test('AC-20 a free-looking block under a section-level sponsor hold is never proposed', () => {
+  const { svc, plan } = planFor('S3');
+  const in110 = plan.orders.flatMap((o) => o.newSeats).filter((s) => s.startsWith('110-'));
+  assert.deepEqual(in110, []);
+  // the hold covers the section, not the seats directly
+  const direct = svc.rows("MATCH (:Hold {id: 'H-SPONSOR-110'})-[:COVERS]->(x) RETURN labels(x)[0] AS l")[0].l;
+  assert.equal(direct, 'Section');
+  // control: with the hold switched off, the same scenario does use Section 110
+  const ctl = freshService();
+  ctl.run("MATCH (h:Hold {id: 'H-SPONSOR-110'}) SET h.active = false");
+  ctl.setScenarios(['FX-S3']);
+  const ctlSeats = ctl.plan().orders.flatMap((o) => o.newSeats).filter((s) => s.startsWith('110-'));
+  assert.ok(ctlSeats.length > 0, 'without the hold, 110 is the nearest same-tier block');
+});
+
+test('AC-21 Clear plan removes MOVED_TO / NEEDS_DECISION and restores seat states', () => {
+  const svc = freshService();
+  svc.setScenarios(['FX-S1', 'FX-S2', 'FX-S3']);
+  const before = svc.stateHash();
+  svc.plan();
+  assert.notEqual(svc.stateHash(), before);
+  svc.clearPlan();
+  assert.equal(svc.stateHash(), before);
+  const left = svc.rows('MATCH ()-[r:MOVED_TO|NEEDS_DECISION|IN_PLAN]->() RETURN count(r) AS n')[0].n;
+  assert.equal(left, 0);
+});
+
+test('AC-24 the Why query + params re-run after the plan return the same candidate list', () => {
+  const { svc, plan } = planFor('S1+S2+S3');
+  for (const o of plan.orders) {
+    const why = svc.why(o.order);
+    const again = svc.rows(why.query, why.params);
+    if (o.status === 'MOVED') assert.deepEqual(again, o.candidates, o.order);
+    else assert.deepEqual(again, [], o.order);
+  }
+});
+
+test('AC-23 Why returns the three paths for the S1 wheelchair party', () => {
+  const { svc } = planFor('S1');
+  const why = svc.why(planted['S1-wheelchair']);
+  const labels = why.killChain.filter((x) => x.kind === 'node').map((n) => n.labels[0]);
+  assert.deepEqual(labels, ['Fixture', 'Seat', 'Ticket', 'Order', 'Customer']);
+  const run = why.run.filter((x) => x.kind === 'node').map((n) => n.properties.id);
+  assert.deepEqual(run, ['105-U-1', '105-U-2']);
+  assert.deepEqual(why.hopPath, ['104', '105']);
+});
+
+test('AC-25 NEEDS_DECISION shows rejected candidate runs per rule', () => {
+  const { plan } = planFor('S1+S2+S3');
+  for (const o of plan.orders.filter((x) => x.status === 'NEEDS_DECISION')) {
+    assert.ok(o.census, o.order);
+    for (const k of Object.keys(o.census)) assert.ok(['killed', 'taken', 'hold', 'tier', 'accessibility', 'fits'].includes(k), k);
+    assert.equal(o.census.fits ?? 0, 0, `${o.order}: nothing fits`);
+    assert.ok((o.census.taken ?? 0) > 0 && (o.census.hold ?? 0) > 0);
+  }
+  const p6 = plan.orders.find((x) => x.order === planted['S1-party6']);
+  assert.ok(p6.census.tier > 0, 'some runs fail only on tier');
+});
+
+test('R1 keep rule: a partly killed party keeps its unaffected seats when the whole party fits around them', () => {
+  const { plan } = planFor('S1');
+  const o = plan.orders.find((x) => x.order === planted['S1-partial']);
+  assert.equal(o.status, 'MOVED');
+  assert.equal(o.kept, 2);
+  assert.deepEqual(o.newSeats, ['104-S-9', '104-S-10', '104-S-11', '104-S-12']);
+  assert.deepEqual(o.moves.map((m) => m.from).sort(), ['104-S-7', '104-S-8']);
+});
+
+test('S1 story: wheelchair party moves one section over to an accessible + companion pair', () => {
+  const { plan } = planFor('S1');
+  const o = plan.orders.find((x) => x.order === planted['S1-wheelchair']);
+  assert.equal(o.rank, 1);
+  assert.equal(o.status, 'MOVED');
+  assert.deepEqual(o.newSeats, ['105-U-1', '105-U-2']);
+  assert.equal(o.sectionHops, 1);
+});
+
+test('M-13 run length k is the only text-built value and is whitelisted 1-8', async () => {
+  const { candidateQuery, censusQuery } = await import('../docs/js/core/queries.js');
+  for (const bad of [0, 9, 2.5, '4}) DETACH DELETE (n) //', null, -1]) {
+    assert.throws(() => candidateQuery(bad));
+    assert.throws(() => censusQuery(bad));
+  }
+  assert.match(candidateQuery(4), /\{3\}/);
+});

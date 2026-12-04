@@ -197,7 +197,8 @@ export class ReseatService {
       }
       const params = { orderId: o.order, own, reserved: [...reserved], tierMode: 'same-or-better' };
       const query = Q.candidateQuery(k);
-      const cands = this.rows(query, params);
+      const candEnv = this.run(query, params);
+      const cands = candEnv.rows;
       if (cands.length) {
         const best = cands[0];
         // tickets already on a seat of the run keep it; the rest fill the
@@ -216,7 +217,7 @@ export class ReseatService {
           newSeats: best.seats, newSection: best.section, newTier,
           kept: keepTickets.length, upgraded: tiers[newTier] < tiers[o.tier],
           sectionHops: best.sectionHops, hopPath: best.hopPath,
-          moves, candidates: cands, query, params,
+          moves, candidates: cands, query, params, candidatesMs: candEnv.elapsed_ms,
         });
       } else {
         const reason = o.accessible ? 'NO_ACCESSIBLE_RUN' : 'NO_RUN_SAME_OR_BETTER_TIER';
@@ -227,7 +228,7 @@ export class ReseatService {
           ? `no run of ${k} at ${o.tier} or better${o.accessible ? ' with an accessible + companion seat' : ''}; best lower-tier option: ${suggestion.seats[0]}..${suggestion.seats.at(-1)} (${suggestion.tier})`
           : `no run of ${k} at ${o.tier} or better${o.accessible ? ' with an accessible + companion seat' : ''}; no lower-tier option either`;
         this.run(Q.WRITE_DECISION, { planId, orderId: o.order, rank, reason, detail });
-        out.push({ ...base, status: 'NEEDS_DECISION', reason, detail, newSeats: [], suggestion, census, query, params, censusQuery: Q.censusQuery(k) });
+        out.push({ ...base, status: 'NEEDS_DECISION', reason, detail, newSeats: [], suggestion, census, query, params, candidatesMs: candEnv.elapsed_ms, censusQuery: Q.censusQuery(k) });
       }
     }
     const ms = now() - t0;

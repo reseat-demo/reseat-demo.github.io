@@ -1,0 +1,885 @@
+{
+ "scenario": "S1+S2+S3",
+ "rulesVersion": "r1",
+ "summary": {
+  "affected": 30,
+  "people": 89,
+  "moved": 26,
+  "movedSameTier": 22,
+  "upgraded": 4,
+  "kept": 2,
+  "needsDecision": 4,
+  "byReason": {
+   "NO_ACCESSIBLE_RUN": 1,
+   "NO_RUN_SAME_OR_BETTER_TIER": 3
+  },
+  "byTier": {
+   "SILVER": {
+    "affected": 5,
+    "sameTier": 0,
+    "upgraded": 4,
+    "needsDecision": 1
+   },
+   "GOLD": {
+    "affected": 7,
+    "sameTier": 6,
+    "upgraded": 0,
+    "needsDecision": 1
+   },
+   "PLAT": {
+    "affected": 18,
+    "sameTier": 16,
+    "upgraded": 0,
+    "needsDecision": 2
+   }
+  }
+ },
+ "orders": [
+  {
+   "rank": 1,
+   "order": "O-10035",
+   "party": 5,
+   "accessible": true,
+   "status": "NEEDS_DECISION",
+   "reason": "NO_ACCESSIBLE_RUN",
+   "oldSeats": [
+    "109-U-1",
+    "109-U-2",
+    "109-U-3",
+    "109-U-4",
+    "109-U-5"
+   ],
+   "newSeats": [],
+   "oldTier": "SILVER",
+   "newTier": null,
+   "kept": 0,
+   "sectionHops": null,
+   "hopPath": null,
+   "suggestion": null,
+   "census": {
+    "accessibility": 38,
+    "hold": 410,
+    "killed": 84,
+    "taken": 4220
+   }
+  },
+  {
+   "rank": 2,
+   "order": "O-10025",
+   "party": 2,
+   "accessible": true,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "104-U-1",
+    "104-U-2"
+   ],
+   "newSeats": [
+    "105-U-1",
+    "105-U-2"
+   ],
+   "oldTier": "GOLD",
+   "newTier": "GOLD",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "104",
+    "105"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 3,
+   "order": "O-10250",
+   "party": 6,
+   "accessible": false,
+   "status": "NEEDS_DECISION",
+   "reason": "NO_RUN_SAME_OR_BETTER_TIER",
+   "oldSeats": [
+    "FL-B-B-13",
+    "FL-B-B-14",
+    "FL-B-B-15",
+    "FL-B-B-16",
+    "FL-B-B-17",
+    "FL-B-B-18"
+   ],
+   "newSeats": [],
+   "oldTier": "PLAT",
+   "newTier": null,
+   "kept": 0,
+   "sectionHops": null,
+   "hopPath": null,
+   "suggestion": {
+    "seats": [
+     "102-A-15",
+     "102-A-16",
+     "102-A-17",
+     "102-A-18",
+     "102-A-19",
+     "102-A-20"
+    ],
+    "section": "102",
+    "tier": "SILVER",
+    "sectionHops": 1,
+    "hopPath": [
+     "FL-B",
+     "102"
+    ]
+   },
+   "census": {
+    "hold": 387,
+    "killed": 82,
+    "taken": 3959,
+    "tier": 12
+   }
+  },
+  {
+   "rank": 4,
+   "order": "O-10003",
+   "party": 6,
+   "accessible": false,
+   "status": "NEEDS_DECISION",
+   "reason": "NO_RUN_SAME_OR_BETTER_TIER",
+   "oldSeats": [
+    "104-T-3",
+    "104-T-4",
+    "104-T-5",
+    "104-T-6",
+    "104-T-7",
+    "104-T-8"
+   ],
+   "newSeats": [],
+   "oldTier": "GOLD",
+   "newTier": null,
+   "kept": 0,
+   "sectionHops": null,
+   "hopPath": null,
+   "suggestion": {
+    "seats": [
+     "103-J-12",
+     "103-J-13",
+     "103-J-14",
+     "103-J-15",
+     "103-J-16",
+     "103-J-17"
+    ],
+    "section": "103",
+    "tier": "SILVER",
+    "sectionHops": 1,
+    "hopPath": [
+     "104",
+     "103"
+    ]
+   },
+   "census": {
+    "hold": 387,
+    "killed": 82,
+    "taken": 3959,
+    "tier": 12
+   }
+  },
+  {
+   "rank": 5,
+   "order": "O-10242",
+   "party": 6,
+   "accessible": false,
+   "status": "NEEDS_DECISION",
+   "reason": "NO_RUN_SAME_OR_BETTER_TIER",
+   "oldSeats": [
+    "FL-B-A-13",
+    "FL-B-A-14",
+    "FL-B-A-15",
+    "FL-B-A-16",
+    "FL-B-A-17",
+    "FL-B-A-18"
+   ],
+   "newSeats": [],
+   "oldTier": "PLAT",
+   "newTier": null,
+   "kept": 0,
+   "sectionHops": null,
+   "hopPath": null,
+   "suggestion": {
+    "seats": [
+     "102-A-15",
+     "102-A-16",
+     "102-A-17",
+     "102-A-18",
+     "102-A-19",
+     "102-A-20"
+    ],
+    "section": "102",
+    "tier": "SILVER",
+    "sectionHops": 1,
+    "hopPath": [
+     "FL-B",
+     "102"
+    ]
+   },
+   "census": {
+    "hold": 387,
+    "killed": 82,
+    "taken": 3959,
+    "tier": 12
+   }
+  },
+  {
+   "rank": 6,
+   "order": "O-10036",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-A-5",
+    "FL-A-A-6",
+    "FL-A-A-7",
+    "FL-A-A-8"
+   ],
+   "newSeats": [
+    "FL-A-A-3",
+    "FL-A-A-4",
+    "FL-A-A-5",
+    "FL-A-A-6"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 2,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 7,
+   "order": "O-10262",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-B-D-17",
+    "FL-B-D-18",
+    "FL-B-D-19",
+    "FL-B-D-20"
+   ],
+   "newSeats": [
+    "FL-B-D-6",
+    "FL-B-D-7",
+    "FL-B-D-8",
+    "FL-B-D-9"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-B"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 8,
+   "order": "O-10069",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-D-9",
+    "FL-A-D-10",
+    "FL-A-D-11",
+    "FL-A-D-12"
+   ],
+   "newSeats": [
+    "FL-A-E-1",
+    "FL-A-E-2",
+    "FL-A-E-3",
+    "FL-A-E-4"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 9,
+   "order": "O-10006",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "104-S-7",
+    "104-S-8",
+    "104-S-9",
+    "104-S-10"
+   ],
+   "newSeats": [
+    "104-S-9",
+    "104-S-10",
+    "104-S-11",
+    "104-S-12"
+   ],
+   "oldTier": "GOLD",
+   "newTier": "GOLD",
+   "kept": 2,
+   "sectionHops": 0,
+   "hopPath": [
+    "104"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 10,
+   "order": "O-10007",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-U-7",
+    "109-U-8",
+    "109-U-9",
+    "109-U-10"
+   ],
+   "newSeats": [
+    "FL-A-V-21",
+    "FL-A-V-22",
+    "FL-A-V-23",
+    "FL-A-V-24"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 11,
+   "order": "O-10010",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-T-7",
+    "109-T-8",
+    "109-T-9",
+    "109-T-10"
+   ],
+   "newSeats": [
+    "FL-A-Y-15",
+    "FL-A-Y-16",
+    "FL-A-Y-17",
+    "FL-A-Y-18"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 12,
+   "order": "O-10257",
+   "party": 3,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-B-C-14",
+    "FL-B-C-15",
+    "FL-B-C-16"
+   ],
+   "newSeats": [
+    "FL-B-B-3",
+    "FL-B-B-4",
+    "FL-B-B-5"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-B"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 13,
+   "order": "O-10258",
+   "party": 3,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-B-C-18",
+    "FL-B-C-19",
+    "FL-B-C-20"
+   ],
+   "newSeats": [
+    "FL-B-F-4",
+    "FL-B-F-5",
+    "FL-B-F-6"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-B"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 14,
+   "order": "O-10009",
+   "party": 3,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-T-4",
+    "109-T-5",
+    "109-T-6"
+   ],
+   "newSeats": [
+    "FL-A-F-10",
+    "FL-A-F-11",
+    "FL-A-F-12"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 15,
+   "order": "O-10008",
+   "party": 3,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-T-1",
+    "109-T-2",
+    "109-T-3"
+   ],
+   "newSeats": [
+    "FL-A-G-13",
+    "FL-A-G-14",
+    "FL-A-G-15"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 16,
+   "order": "O-10004",
+   "party": 3,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "104-S-1",
+    "104-S-2",
+    "104-S-3"
+   ],
+   "newSeats": [
+    "104-A-12",
+    "104-A-13",
+    "104-A-14"
+   ],
+   "oldTier": "GOLD",
+   "newTier": "GOLD",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "104"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 17,
+   "order": "O-10068",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-D-7",
+    "FL-A-D-8"
+   ],
+   "newSeats": [
+    "FL-A-A-1",
+    "FL-A-A-2"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 18,
+   "order": "O-10049",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-B-11",
+    "FL-A-B-12"
+   ],
+   "newSeats": [
+    "FL-A-E-23",
+    "FL-A-E-24"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 19,
+   "order": "O-10048",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-B-9",
+    "FL-A-B-10"
+   ],
+   "newSeats": [
+    "FL-A-F-16",
+    "FL-A-F-17"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 20,
+   "order": "O-10037",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-A-9",
+    "FL-A-A-10"
+   ],
+   "newSeats": [
+    "FL-A-H-13",
+    "FL-A-H-14"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 21,
+   "order": "O-10038",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-A-11",
+    "FL-A-A-12"
+   ],
+   "newSeats": [
+    "FL-A-H-4",
+    "FL-A-H-5"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 22,
+   "order": "O-10056",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-C-6",
+    "FL-A-C-7"
+   ],
+   "newSeats": [
+    "FL-A-L-3",
+    "FL-A-L-4"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 23,
+   "order": "O-10047",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-B-7",
+    "FL-A-B-8"
+   ],
+   "newSeats": [
+    "FL-A-L-8",
+    "FL-A-L-9"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 24,
+   "order": "O-10005",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "104-S-5",
+    "104-S-6"
+   ],
+   "newSeats": [
+    "104-C-18",
+    "104-C-19"
+   ],
+   "oldTier": "GOLD",
+   "newTier": "GOLD",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "104"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 25,
+   "order": "O-10001",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "104-U-7",
+    "104-U-8"
+   ],
+   "newSeats": [
+    "104-D-11",
+    "104-D-12"
+   ],
+   "oldTier": "GOLD",
+   "newTier": "GOLD",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "104"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 26,
+   "order": "O-10058",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-C-9",
+    "FL-A-C-10"
+   ],
+   "newSeats": [
+    "FL-A-N-10",
+    "FL-A-N-11"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 27,
+   "order": "O-10002",
+   "party": 2,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "104-T-1",
+    "104-T-2"
+   ],
+   "newSeats": [
+    "104-F-18",
+    "104-F-19"
+   ],
+   "oldTier": "GOLD",
+   "newTier": "GOLD",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "104"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 28,
+   "order": "O-10057",
+   "party": 1,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-C-8"
+   ],
+   "newSeats": [
+    "FL-A-B-1"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 29,
+   "order": "O-10059",
+   "party": 1,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-A-C-11"
+   ],
+   "newSeats": [
+    "FL-A-H-6"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 30,
+   "order": "O-10256",
+   "party": 1,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "FL-B-C-13"
+   ],
+   "newSeats": [
+    "FL-B-B-23"
+   ],
+   "oldTier": "PLAT",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 0,
+   "hopPath": [
+    "FL-B"
+   ],
+   "suggestion": null,
+   "census": null
+  }
+ ]
+}

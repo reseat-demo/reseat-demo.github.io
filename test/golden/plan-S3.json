@@ -1,0 +1,170 @@
+{
+ "scenario": "S3",
+ "rulesVersion": "r1",
+ "summary": {
+  "affected": 5,
+  "people": 19,
+  "moved": 4,
+  "movedSameTier": 0,
+  "upgraded": 4,
+  "kept": 0,
+  "needsDecision": 1,
+  "byReason": {
+   "NO_ACCESSIBLE_RUN": 1
+  },
+  "byTier": {
+   "SILVER": {
+    "affected": 5,
+    "sameTier": 0,
+    "upgraded": 4,
+    "needsDecision": 1
+   }
+  }
+ },
+ "orders": [
+  {
+   "rank": 1,
+   "order": "O-10035",
+   "party": 5,
+   "accessible": true,
+   "status": "NEEDS_DECISION",
+   "reason": "NO_ACCESSIBLE_RUN",
+   "oldSeats": [
+    "109-U-1",
+    "109-U-2",
+    "109-U-3",
+    "109-U-4",
+    "109-U-5"
+   ],
+   "newSeats": [],
+   "oldTier": "SILVER",
+   "newTier": null,
+   "kept": 0,
+   "sectionHops": null,
+   "hopPath": null,
+   "suggestion": null,
+   "census": {
+    "accessibility": 38,
+    "hold": 410,
+    "killed": 16,
+    "taken": 4288
+   }
+  },
+  {
+   "rank": 2,
+   "order": "O-10007",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-U-7",
+    "109-U-8",
+    "109-U-9",
+    "109-U-10"
+   ],
+   "newSeats": [
+    "FL-A-A-1",
+    "FL-A-A-2",
+    "FL-A-A-3",
+    "FL-A-A-4"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 3,
+   "order": "O-10010",
+   "party": 4,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-T-7",
+    "109-T-8",
+    "109-T-9",
+    "109-T-10"
+   ],
+   "newSeats": [
+    "FL-A-E-1",
+    "FL-A-E-2",
+    "FL-A-E-3",
+    "FL-A-E-4"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 4,
+   "order": "O-10009",
+   "party": 3,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-T-4",
+    "109-T-5",
+    "109-T-6"
+   ],
+   "newSeats": [
+    "FL-A-F-10",
+    "FL-A-F-11",
+    "FL-A-F-12"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  },
+  {
+   "rank": 5,
+   "order": "O-10008",
+   "party": 3,
+   "accessible": false,
+   "status": "MOVED",
+   "reason": null,
+   "oldSeats": [
+    "109-T-1",
+    "109-T-2",
+    "109-T-3"
+   ],
+   "newSeats": [
+    "FL-A-G-13",
+    "FL-A-G-14",
+    "FL-A-G-15"
+   ],
+   "oldTier": "SILVER",
+   "newTier": "PLAT",
+   "kept": 0,
+   "sectionHops": 1,
+   "hopPath": [
+    "109",
+    "FL-A"
+   ],
+   "suggestion": null,
+   "census": null
+  }
+ ]
+}

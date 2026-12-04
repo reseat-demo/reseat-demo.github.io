@@ -1,0 +1,130 @@
+{
+ "scenario": "S1",
+ "summary": {
+  "orders": 7,
+  "people": 21,
+  "accessibleOrders": 1,
+  "killed": 24,
+  "killedSold": 19,
+  "killedUnsold": 5
+ },
+ "rows": [
+  {
+   "order": "O-10025",
+   "customer": "Kai Dunmore",
+   "party": 2,
+   "accessible": true,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-U-1",
+    "104-U-2"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10003",
+   "customer": "Jordan Ellery",
+   "party": 6,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-T-3",
+    "104-T-4",
+    "104-T-5",
+    "104-T-6",
+    "104-T-7",
+    "104-T-8"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10006",
+   "customer": "Omar Holloway",
+   "party": 4,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-S-7",
+    "104-S-8"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10004",
+   "customer": "Reese Bennett",
+   "party": 3,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-S-1",
+    "104-S-2",
+    "104-S-3"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10005",
+   "customer": "Jordan Kendrick",
+   "party": 2,
+   "accessible": false,
+   "vip": true,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-S-5",
+    "104-S-6"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10001",
+   "customer": "Kai Pemberton",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-U-7",
+    "104-U-8"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10002",
+   "customer": "Lena Holloway",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-T-1",
+    "104-T-2"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+[
+  { "file": "01-who-is-affected.cypher", "title": "Who is affected by any active fixture?" },
+  { "file": "02-kill-chain-paths.cypher", "title": "Kill chains as paths" },
+  { "file": "03-free-runs.cypher", "title": "Free runs of 4 in Section 104" },
+  { "file": "04-section-distance.cypher", "title": "Section distance (shortest path)" },
+  { "file": "05-hold-coverage.cypher", "title": "Hold coverage of sold seats" },
+  { "file": "06-seat-states.cypher", "title": "Seat states by section" },
+  { "file": "07-search-notes.cypher", "title": "Search notes + affected only" },
+  { "file": "08-plan-moves.cypher", "title": "Moves in the current plan" },
+  { "file": "09-runaway.cypher", "title": "Runaway query (press Stop)", "runaway": true }
+]

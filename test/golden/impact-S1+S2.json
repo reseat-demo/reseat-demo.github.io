@@ -1,0 +1,424 @@
+{
+ "scenario": "S1+S2",
+ "summary": {
+  "orders": 25,
+  "people": 70,
+  "accessibleOrders": 1,
+  "killed": 72,
+  "killedSold": 61,
+  "killedUnsold": 11
+ },
+ "rows": [
+  {
+   "order": "O-10025",
+   "customer": "Kai Dunmore",
+   "party": 2,
+   "accessible": true,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-U-1",
+    "104-U-2"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10250",
+   "customer": "سارة الشروق",
+   "party": 6,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-B",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-B-B-13",
+    "FL-B-B-14",
+    "FL-B-B-15",
+    "FL-B-B-16",
+    "FL-B-B-17",
+    "FL-B-B-18"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10003",
+   "customer": "Jordan Ellery",
+   "party": 6,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-T-3",
+    "104-T-4",
+    "104-T-5",
+    "104-T-6",
+    "104-T-7",
+    "104-T-8"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10242",
+   "customer": "خالد السدرة",
+   "party": 6,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-B",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-B-A-13",
+    "FL-B-A-14",
+    "FL-B-A-15",
+    "FL-B-A-16",
+    "FL-B-A-17",
+    "FL-B-A-18"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10036",
+   "customer": "مريم المرسى",
+   "party": 4,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-A-7",
+    "FL-A-A-8"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10262",
+   "customer": "Jamie Bennett",
+   "party": 4,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-B",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-B-D-17",
+    "FL-B-D-18"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10069",
+   "customer": "Avery Jessup",
+   "party": 4,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-D-10",
+    "FL-A-D-11",
+    "FL-A-D-12",
+    "FL-A-D-9"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10006",
+   "customer": "Omar Holloway",
+   "party": 4,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-S-7",
+    "104-S-8"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10257",
+   "customer": "فاطمة الرمال",
+   "party": 3,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-B",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-B-C-14",
+    "FL-B-C-15",
+    "FL-B-C-16"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10258",
+   "customer": "Avery Quill",
+   "party": 3,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-B",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-B-C-18"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10004",
+   "customer": "Reese Bennett",
+   "party": 3,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-S-1",
+    "104-S-2",
+    "104-S-3"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10068",
+   "customer": "Dana Lockhart",
+   "party": 2,
+   "accessible": false,
+   "vip": true,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-D-7",
+    "FL-A-D-8"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10049",
+   "customer": "نورة الكثبان",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-B-11",
+    "FL-A-B-12"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10048",
+   "customer": "Reese Bennett",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-B-10",
+    "FL-A-B-9"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10037",
+   "customer": "Lena Ellery",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-A-10",
+    "FL-A-A-9"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10038",
+   "customer": "Elliot Pemberton",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-A-11",
+    "FL-A-A-12"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10056",
+   "customer": "Noor Lockhart",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-C-7"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10047",
+   "customer": "أحمد الساحلي",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-B-7",
+    "FL-A-B-8"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10005",
+   "customer": "Jordan Kendrick",
+   "party": 2,
+   "accessible": false,
+   "vip": true,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-S-5",
+    "104-S-6"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10001",
+   "customer": "Kai Pemberton",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-U-7",
+    "104-U-8"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10058",
+   "customer": "Omar Lockhart",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-C-10",
+    "FL-A-C-9"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10002",
+   "customer": "Lena Holloway",
+   "party": 2,
+   "accessible": false,
+   "vip": false,
+   "section": "104",
+   "tier": "GOLD",
+   "killedSeats": [
+    "104-T-1",
+    "104-T-2"
+   ],
+   "fixtures": [
+    "Camera platform (Sec 104)"
+   ]
+  },
+  {
+   "order": "O-10057",
+   "customer": "Jamie Bennett",
+   "party": 1,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-C-8"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10059",
+   "customer": "Morgan Kendrick",
+   "party": 1,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-A",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-A-C-11"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  },
+  {
+   "order": "O-10256",
+   "customer": "نورة الواحة",
+   "party": 1,
+   "accessible": false,
+   "vip": false,
+   "section": "FL-B",
+   "tier": "PLAT",
+   "killedSeats": [
+    "FL-B-C-13"
+   ],
+   "fixtures": [
+    "Stage thrust (Floor front)"
+   ]
+  }
+ ]
+}

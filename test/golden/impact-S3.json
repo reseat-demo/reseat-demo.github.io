@@ -1,0 +1,102 @@
+{
+ "scenario": "S3",
+ "summary": {
+  "orders": 5,
+  "people": 19,
+  "accessibleOrders": 1,
+  "killed": 20,
+  "killedSold": 19,
+  "killedUnsold": 1
+ },
+ "rows": [
+  {
+   "order": "O-10035",
+   "customer": "Alex Stroud",
+   "party": 5,
+   "accessible": true,
+   "vip": false,
+   "section": "109",
+   "tier": "SILVER",
+   "killedSeats": [
+    "109-U-1",
+    "109-U-2",
+    "109-U-3",
+    "109-U-4",
+    "109-U-5"
+   ],
+   "fixtures": [
+    "Sound-desk move (Sec 109)"
+   ]
+  },
+  {
+   "order": "O-10007",
+   "customer": "سلمان الرمال",
+   "party": 4,
+   "accessible": false,
+   "vip": false,
+   "section": "109",
+   "tier": "SILVER",
+   "killedSeats": [
+    "109-U-10",
+    "109-U-7",
+    "109-U-8",
+    "109-U-9"
+   ],
+   "fixtures": [
+    "Sound-desk move (Sec 109)"
+   ]
+  },
+  {
+   "order": "O-10010",
+   "customer": "Jordan Tolliver",
+   "party": 4,
+   "accessible": false,
+   "vip": false,
+   "section": "109",
+   "tier": "SILVER",
+   "killedSeats": [
+    "109-T-10",
+    "109-T-7",
+    "109-T-8",
+    "109-T-9"
+   ],
+   "fixtures": [
+    "Sound-desk move (Sec 109)"
+   ]
+  },
+  {
+   "order": "O-10009",
+   "customer": "هند السدرة",
+   "party": 3,
+   "accessible": false,
+   "vip": false,
+   "section": "109",
+   "tier": "SILVER",
+   "killedSeats": [
+    "109-T-4",
+    "109-T-5",
+    "109-T-6"
+   ],
+   "fixtures": [
+    "Sound-desk move (Sec 109)"
+   ]
+  },
+  {
+   "order": "O-10008",
+   "customer": "Morgan Northcott",
+   "party": 3,
+   "accessible": false,
+   "vip": false,
+   "section": "109",
+   "tier": "SILVER",
+   "killedSeats": [
+    "109-T-1",
+    "109-T-2",
+    "109-T-3"
+   ],
+   "fixtures": [
+    "Sound-desk move (Sec 109)"
+   ]
+  }
+ ]
+}

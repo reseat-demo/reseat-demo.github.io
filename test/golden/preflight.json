@@ -1,0 +1,42 @@
+{
+ "soldUnderHold": [
+  {
+   "hold": "H-PROD-106A",
+   "kind": "production",
+   "holder": "Broadcast camera row",
+   "seat": "106-A-12",
+   "order": "O-10012",
+   "path": [
+    "H-PROD-106A",
+    "106-A",
+    "106-A-12",
+    "T-100035",
+    "O-10012"
+   ]
+  },
+  {
+   "hold": "H-SPONSOR-110",
+   "kind": "sponsor",
+   "holder": "Falcon Mobile (fictional sponsor)",
+   "seat": "110-A-1",
+   "order": "O-10011",
+   "path": [
+    "H-SPONSOR-110",
+    "110",
+    "110-A",
+    "110-A-1",
+    "T-100034",
+    "O-10011"
+   ]
+  }
+ ],
+ "doubleHold": [
+  {
+   "seat": "110-B-5",
+   "holds": [
+    "H-SPONSOR-110",
+    "H-HOUSE-110B5"
+   ]
+  }
+ ]
+}
