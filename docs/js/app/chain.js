@@ -7,11 +7,11 @@ import { seatLabel } from './format.js';
 
 // Fixed lanes, left to right. Nodes are spaced by their own width plus a gap,
 // so a 5-node kill chain fits in about 560 px (M-1).
-const H = 88;
-const CY = 38;
+const H = 74;
+const CY = 34;
 const GAP = 40;
 const MAXCH = 15;
-const SHAPE_HALF = { Fixture: 50, Seat: 12, Ticket: 38, Order: 44, Customer: 54, Section: 22, Hold: 48 };
+const SHAPE_HALF = { Fixture: 50, Seat: 12, Ticket: 38, Order: 44, Customer: 54, Section: 19, Hold: 48 };
 
 // Relate path value ([node, rel, node, ...]) -> { nodes, edges }
 export function fromRelatePath(path) {
@@ -76,7 +76,7 @@ export function renderLane(chain, opts = {}) {
     if (e.forward) line.setAttribute('marker-end', m);
     else line.setAttribute('marker-start', m);
     // edge name sits above every node shape, so it may be wider than the gap
-    svg.append(line, s('text', { class: 'edge-label', x: (x1 + x2) / 2, y: CY - 26, text: e.type }));
+    svg.append(line, s('text', { class: 'edge-label', x: (x1 + x2) / 2, y: CY - 23, text: e.type }));
   });
   nodes.forEach((n, i) => svg.append(nodeShape(n, xs[i], { ...opts, laneId: id })));
   const box = h('div', { class: `lane${opts.compact ? ' fit' : ''}` }, svg);
@@ -96,7 +96,7 @@ function nodeShape(n, x, opts) {
   const t = (text, y, cls = 'n-text') => s('text', { class: cls, x, y, text: clip(text, MAXCH) });
   switch (n.label) {
     case 'Fixture':
-      g.append(s('rect', { class: 'n-fixture', fill: `url(#${opts.laneId}-hatch)`, x: x - 44, y: CY - 16, width: 88, height: 32 }), s('rect', { class: 'n-tape', x: x - 50, y: CY + 20, width: 100, height: 16 }), t(n.title, CY + 32, 'n-tape-text'));
+      g.append(s('rect', { class: 'n-fixture', fill: `url(#${opts.laneId}-hatch)`, x: x - 44, y: CY - 16, width: 88, height: 32 }), s('rect', { class: 'n-tape', x: x - 50, y: CY + 18, width: 100, height: 15 }), t(n.title, CY + 29, 'n-tape-text'));
       break;
     case 'Seat': {
       const tone = n.tone || (n.state === 'killed' ? 'kill' : n.state === 'proposed' ? 'new' : null);
@@ -104,11 +104,11 @@ function nodeShape(n, x, opts) {
       g.append(c);
       if (tone === 'kill') g.append(s('path', { d: `M${x - 9},${CY - 9}L${x + 9},${CY + 9}M${x + 9},${CY - 9}L${x - 9},${CY + 9}`, stroke: 'var(--kill)', 'stroke-width': 2.2 }));
       if (tone === 'new') g.append(s('circle', { cx: x, cy: CY, r: 3.5, fill: 'var(--new-ink)' }));
-      g.append(t(n.title, CY + 28), t(n.sub, CY + 42, 'n-sub'));
+      g.append(t(n.title, CY + 25), t(n.sub, CY + 37, 'n-sub'));
       break;
     }
     case 'Ticket':
-      g.append(s('path', { class: 'n-box', d: stubPath(x - 38, CY - 14, 76, 28) }), t(n.title, CY + 4), t(n.sub, CY + 30, 'n-sub'));
+      g.append(s('path', { class: 'n-box', d: stubPath(x - 38, CY - 14, 76, 28) }), t(n.title, CY + 4), t(n.sub, CY + 28, 'n-sub'));
       break;
     case 'Order':
       g.append(s('rect', { class: 'n-box', x: x - 44, y: CY - 18, width: 88, height: 36 }), t(n.title, CY - 1), t(n.sub, CY + 13, 'n-sub'));
@@ -117,17 +117,17 @@ function nodeShape(n, x, opts) {
       g.append(s('rect', { class: 'n-box', x: x - 54, y: CY - 14, width: 108, height: 28, rx: 14 }));
       const txt = t(n.title, CY + 4);
       txt.setAttribute('direction', /[؀-ۿ]/.test(n.title) ? 'rtl' : 'ltr');
-      g.append(txt, t(n.sub, CY + 30, 'n-sub'));
+      g.append(txt, t(n.sub, CY + 28, 'n-sub'));
       break;
     }
     case 'Section':
-      g.append(s('rect', { class: 'n-box', x: x - 22, y: CY - 22, width: 44, height: 44, stroke: n.tone === 'new' ? 'var(--new)' : null, 'stroke-width': n.tone === 'new' ? 2 : null }), s('text', { class: 'n-text', x, y: CY + 5, text: n.title, style: null }), t(n.sub, CY + 36, 'n-sub'));
+      g.append(s('rect', { class: 'n-box', x: x - 19, y: CY - 17, width: 38, height: 34, stroke: n.tone === 'new' ? 'var(--new)' : null, 'stroke-width': n.tone === 'new' ? 2 : null }), s('text', { class: 'n-text', x, y: CY + 4, text: n.title }), t(n.sub, CY + 30, 'n-sub'));
       break;
     case 'Hold':
-      g.append(s('rect', { class: 'n-hold', fill: `url(#${opts.laneId}-hatch-hold)`, x: x - 48, y: CY - 14, width: 96, height: 28, rx: 14 }), t(n.title, CY + 4), t(n.sub, CY + 30, 'n-sub'));
+      g.append(s('rect', { class: 'n-hold', fill: `url(#${opts.laneId}-hatch-hold)`, x: x - 48, y: CY - 14, width: 96, height: 28, rx: 14 }), t(n.title, CY + 4), t(n.sub, CY + 28, 'n-sub'));
       break;
     default:
-      g.append(s('rect', { class: 'n-box', x: x - 44, y: CY - 14, width: 88, height: 28 }), t(n.title, CY + 4), t(n.sub, CY + 30, 'n-sub'));
+      g.append(s('rect', { class: 'n-box', x: x - 44, y: CY - 14, width: 88, height: 28 }), t(n.title, CY + 4), t(n.sub, CY + 28, 'n-sub'));
   }
   g.append(s('rect', { class: 'focusring', x: x - 40, y: 2, width: 80, height: H - 4, fill: 'none', stroke: 'none' }));
   if (opts.onHover) {

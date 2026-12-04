@@ -239,7 +239,7 @@ export class ReseatService {
       row.noSuggestion = row.suggestion ? null : (Object.values(tiers).some((r) => r > tiers[row.oldTier]) ? 'NO_FREE_LOWER_RUN' : 'NO_LOWER_TIER');
       row.suggestionParams = sParams;
       if (row.suggestion) suggested.push(...row.suggestion.seats.filter((x) => !row.own.includes(x)));
-      const need = `no run of ${k} at ${row.oldTier} or better${row.accessible ? ' with an accessible + companion seat' : ''}`;
+      const need = `no run of ${k} at ${row.oldTier} or better${row.accessible ? (k === 1 ? ' on an accessible seat' : ' with an accessible + companion seat') : ''}`;
       row.detail = row.suggestion
         ? `${need}; best lower-tier option: ${row.suggestion.seats[0]}..${row.suggestion.seats.at(-1)} (${row.suggestion.tier})`
         : `${need}; ${row.noSuggestion === 'NO_LOWER_TIER' ? 'no lower tier exists' : 'no lower-tier option either'}`;

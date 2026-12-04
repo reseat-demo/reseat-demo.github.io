@@ -238,7 +238,7 @@ svg.map { position: absolute; inset: 0; width: 100%; height: 100%; display: bloc
 .drawer header { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
 .drawer header h2 { margin: 0; font-size: 16px; line-height: 24px; flex: 1; outline: none; }
 .drawer .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 36%); min-height: 0; }
-.drawer .lanes { overflow: auto; padding: var(--s2) var(--s4); display: grid; gap: var(--s2); align-content: start; }
+.drawer .lanes { overflow: auto; padding: var(--s2) var(--s4); display: grid; gap: var(--s1); align-content: start; }
 .drawer .lanes h3 { margin: 0; }
 .drawer .lanes p { margin: 0; }
 .drawer .cypher { border-left: 1px solid var(--line); padding: var(--s2) var(--s3); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--s2); min-height: 0; }
@@ -287,4 +287,21 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
 @media (max-width: 1023px) {
   .mapcol .mapwrap { flex: none; height: 60vh; min-height: 280px; }
   .mapcol { order: -1; }
+}
+
+/* Why drawer below 1280 px: Cypher under the lanes so lane 1 is never clipped sideways (QA r2-m2) */
+@media (max-width: 1279px) {
+  .drawer .cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(320px, auto); overflow: auto; }
+  .drawer .lanes { overflow: visible; }
+  .drawer .cypher { border-left: 0; border-top: 1px solid var(--line); }
+}
+/* below 1024 px: the drawer is a sheet fixed to the bottom of the screen (QA r2-m3) */
+@media (max-width: 1023px) {
+  .workspace .drawer { position: fixed; left: 0; right: 0; bottom: 0; height: 78vh; z-index: 30; }
+  .drawer .lanes .lane { overflow-x: auto; }
+}
+@media (max-width: 1023px) {
+  .app .console { grid-template-columns: minmax(0, 1fr); }
+  .console .examples { border-right: 0; border-bottom: 1px solid var(--line); }
+  .console .bar { flex-wrap: wrap; }
 }

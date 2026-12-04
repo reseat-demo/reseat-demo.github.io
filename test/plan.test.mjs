@@ -375,3 +375,22 @@ test('Draft 3: orders with a suggestion, or that moved, show no such text', asyn
   // lower tiers exist but nothing is free there: the other wording
   assert.equal(noSuggestionText({ status: 'NEEDS_DECISION', suggestion: null, noSuggestion: 'NO_FREE_LOWER_RUN' }), 'No lower-tier option either');
 });
+
+test('QA r2-m4: a wheelchair party of 1 is never told it needs a companion seat', async () => {
+  const { reasonText } = await import('../docs/js/app/format.js');
+  assert.doesNotMatch(reasonText({ reason: 'NO_ACCESSIBLE_RUN', party: 1 }), /companion/i);
+  assert.match(reasonText({ reason: 'NO_ACCESSIBLE_RUN', party: 2 }), /companion/);
+  // decision detail in the graph: a single wheelchair user whose only Gold+ accessible seats are all taken
+  const svc = freshService();
+  svc.run(`MATCH (s:Seat {id: '104-U-3'})
+    CREATE (:Customer {id: 'C-TEST2', name: 'Test Single', lang: 'en'})-[:PLACED]->(o:Order {id: 'O-TEST2', placedAt: '2026-08-01T00:00:00Z', partySize: 1, notes: '', vip: false, needsAccessible: true})-[:HAS]->(:Ticket {id: 'T-TEST2'})-[:FOR]->(s)`);
+  // kill every free accessible seat in Gold and Platinum sections, plus S1
+  const free = svc.rows(`MATCH (s:Seat {accessible: true})-[:IN]->(:Row)-[:IN]->(:Section)-[:PRICED_AS]->(t:PriceTier)
+    WHERE t.rank <= 2 AND s.state = 'free' AND NOT s.id STARTS WITH '104-U-' RETURN collect(s.id) AS ids`)[0].ids;
+  svc.setScenarios(['FX-S1']);
+  assert.ok(svc.customKill(free.join(' ')).ok);
+  const o = svc.plan().orders.find((x) => x.order === 'O-TEST2');
+  assert.equal(o.reason, 'NO_ACCESSIBLE_RUN');
+  assert.doesNotMatch(o.detail, /companion/);
+  assert.match(o.detail, /on an accessible seat/);
+});

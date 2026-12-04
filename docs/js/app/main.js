@@ -4,9 +4,10 @@
 import { EngineClient, EngineError, StoppedError } from '../engine/client.js';
 import { SeatMap } from './map.js';
 import { h, s, $, $$, clear, reducedMotion } from './dom.js';
-import { n, ms, secs, seatRange, plural, REASON_TEXT, TIER_NAME, highlight, noSuggestionText } from './format.js';
+import { n, ms, secs, seatRange, plural, reasonText, TIER_NAME, highlight, noSuggestionText } from './format.js';
 import { renderLane, fromRelatePath } from './chain.js';
 import { initConsole } from './console.js';
+import { SweepClock } from './sweep.js';
 
 const params = new URLSearchParams(location.search);
 const HOOKS = params.get('testhooks') === '1';
@@ -27,9 +28,9 @@ const state = {
   lastMs: null,
   frameBox: null,
   desired: null, // scenario switches as clicked, applied in order (m1)
-  sweepTimers: [],
-  sweepGen: 0,
+  epoch: 0, // bumped on every scenario / custom-kill / plan change; stale plan results are dropped
 };
+const clock = new SweepClock();
 let applyChain = Promise.resolve();
 
 const map = new SeatMap($('#map'), { onSeatClick });
@@ -245,9 +246,8 @@ function sameSet(a, b) {
 
 // Stop the reseat sweep and drop its overlays on any state change (M-3).
 function cancelSweep() {
-  state.sweepGen++;
-  for (const t of state.sweepTimers) clearTimeout(t);
-  state.sweepTimers = [];
+  state.epoch++;
+  clock.cancel(); // also settles the wait in sweep(), so propose() always reaches finally (QA R2-M1)
   state.pendingRows = null;
 }
 
@@ -417,15 +417,22 @@ async function propose() {
   if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(state.impact.orders, 'order')}…`; }
   try {
     cancelSweep();
+    const epoch = state.epoch;
     const plan = await client.call('plan', {}, { timeoutMs: 120000 });
+    if (epoch !== state.epoch) return; // the scenario changed while planning: drop this plan
     state.plan = plan;
     took(plan.ms);
     state.states = await client.call('seatStates');
+    if (epoch !== state.epoch) return;
     step('propose');
-    await sweep(plan);
+    const finished = await sweep(plan);
     const sm = plan.summary;
-    announce(`Plan ready: ${n(sm.moved)} moved, ${n(sm.upgraded)} upgraded, ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}`);
-  } catch (e) { engineFailed(e); } finally { state.planning = false; }
+    if (finished) announce(`Plan ready: ${n(sm.moved)} moved, ${n(sm.upgraded)} upgraded, ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}`);
+  } catch (e) { engineFailed(e); } finally {
+    state.planning = false;
+    const b = $('#propose');
+    if (b) { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-busy'); b.textContent = 'Propose reseats'; }
+  }
 }
 
 // The one animation (UI-DESIGN §8): orders play in processing order.
@@ -440,7 +447,7 @@ async function sweep(plan) {
     for (const o of moved) addLeader(o, false);
     updateExport(); updateMapLabel();
     framePlan(plan);
-    return;
+    return true;
   }
   const pending = new Set(moved.flatMap((o) => o.newSeats.filter((s2) => !o.oldSeats.includes(s2))));
   state.pendingRows = new Set(plan.orders.map((o) => o.order));
@@ -448,8 +455,7 @@ async function sweep(plan) {
   renderPanel();
   updateExport();
   const STEP = 140, CAP = 1600, LINE = 220;
-  const gen = state.sweepGen;
-  const later = (fn, t) => state.sweepTimers.push(setTimeout(() => { if (gen === state.sweepGen) fn(); }, t));
+  const later = (fn, t) => clock.later(fn, t);
   const steps = plan.orders.slice(0, 10);
   const rest = plan.orders.slice(10);
   const gap = Math.min(STEP, (CAP - LINE) / Math.max(1, steps.length + (rest.length ? 1 : 0)));
@@ -463,12 +469,12 @@ async function sweep(plan) {
   };
   for (let i = 0; i < steps.length; i++) later(() => play(steps[i]), i * gap);
   if (rest.length) later(() => rest.forEach(play), steps.length * gap);
-  await new Promise((r) => later(r, Math.min(CAP, (steps.length + 1) * gap + LINE)));
-  if (gen !== state.sweepGen) return;
-  state.sweepTimers = [];
+  // resolves false at once if the sweep is cancelled (scenario toggle, clear, custom kill…)
+  if (!(await clock.wait(Math.min(CAP, (steps.length + 1) * gap + LINE)))) return false;
   state.pendingRows = null;
   framePlan(plan);
   updateMapLabel();
+  return true;
 }
 
 // After a plan, show where people go too, not only the killed block (m3).
@@ -513,8 +519,7 @@ async function openWhy(orderId) {
   clear(d);
   // drawer height from the workspace height (M-1): roomy at 1440x900, still fits 1280x720
   const ws = $('#view-workspace');
-  const drawerH = Math.round(Math.max(300, Math.min(500, ws.clientHeight * 0.6)));
-  ws.style.setProperty('--drawer-h', `${drawerH}px`);
+  ws.style.setProperty('--drawer-h', `${Math.round(Math.min(460, ws.clientHeight * 0.6))}px`);
   ws.classList.add('why-open');
   d.hidden = false;
   const close = h('button', { class: 'btn quiet', onclick: () => closeWhy(true), text: 'Esc · Close' });
@@ -536,7 +541,7 @@ async function openWhy(orderId) {
   // lane 2: new run, or rejection tally
   if (o.status === 'MOVED') {
     lanes.append(h('section', {},
-      h('h3', { class: 'label', text: `2 Where they go (${o.party} free seats in a row${o.accessible ? ', accessible + companion' : ''})` }),
+      h('h3', { class: 'label', text: o.party === 1 ? `2 Where they go (1 free ${o.accessible ? 'accessible ' : ''}seat)` : `2 Where they go (${o.party} free seats in a row${o.accessible ? ', accessible + companion' : ''})` }),
       why.run ? renderLane(toneRun(fromRelatePath(why.run)), { title: 'New seat run', onHover: hover }) : null,
       o.kept ? h('p', { class: 'muted', text: `${o.kept} of the party keep their seats; ${o.party - o.kept} move next to them.` }) : null));
   } else {
@@ -563,6 +568,7 @@ async function openWhy(orderId) {
       h('button', { class: 'btn', onclick: () => navigator.clipboard?.writeText(why.query), text: 'Copy' }),
       h('button', { class: 'btn', onclick: () => openInConsole(why.query, why.params), text: 'Open in console' })));
   d.append(h('div', { class: 'cols' }, lanes, cy));
+  fitDrawer(ws, d, lanes);
   // map: dim others, frame home + target with the drawer open
   const seats = orderSeats(orderId);
   map.highlight(seats);
@@ -576,13 +582,37 @@ async function openWhy(orderId) {
   const inset = Math.max(0, svgRect.bottom - d.getBoundingClientRect().top);
   map.frame(map.union(map.bbox(seats, 0), map.sectionBox(hopPath ?? [])), 3, inset);
   drawScale();
-  $(`.stub[data-order="${orderId}"]`)?.scrollIntoView({ block: 'nearest' });
+  keepRowAboveDrawer(orderId, d);
+  if (stacked()) d.scrollIntoView({ block: 'end' });
   title.focus({ preventScroll: true });
 }
 
 // Wheelchair mark as text, not a colour emoji (UI-DESIGN §4: no emoji; QA m15).
 function wheelchairMark() {
   return h('span', { class: 'wc', title: 'Wheelchair user' }, '\u267F\uFE0E', h('span', { class: 'sr-only', text: ' wheelchair' }));
+}
+
+const stacked = () => window.matchMedia('(max-width: 1023px)').matches;
+
+// Drawer height = what the lanes need (so all three lanes show at 1280x720),
+// capped so the map keeps some room; the Cypher box takes what is left (QA r2-m1, r2-m5).
+function fitDrawer(ws, d, lanes) {
+  if (stacked()) return;
+  const head = d.querySelector('header').offsetHeight;
+  const sideBySide = getComputedStyle(d.querySelector('.cols')).gridTemplateColumns.split(' ').length > 1;
+  const need = head + lanes.scrollHeight + 2 + (sideBySide ? 0 : 220);
+  const h = Math.round(Math.max(300, Math.min(need, ws.clientHeight * (sideBySide ? 0.66 : 0.72))));
+  ws.style.setProperty('--drawer-h', `${h}px`);
+}
+
+// Scroll the right panel (never the page) so the selected row sits above the drawer.
+function keepRowAboveDrawer(orderId, d) {
+  const row = $(`.stub[data-order="${orderId}"]`);
+  const panel = $('#panel-orders');
+  if (!row || stacked() || panel.hidden) return;
+  const r = row.getBoundingClientRect(), p = panel.getBoundingClientRect(), top = d.getBoundingClientRect().top;
+  if (r.bottom > top - 8) panel.scrollTop += r.bottom - top + 12;
+  else if (r.top < p.top) panel.scrollTop -= p.top - r.top + 12;
 }
 
 function toneRun(c) {
@@ -609,7 +639,7 @@ function tally(o, why, hover) {
   void hover;
   return h('section', {},
     h('h3', { class: 'label', text: `2 Why no block (runs of ${o.party} adjacent seats within reach, by the first rule they fail)` }),
-    h('p', {}, `${REASON_TEXT[o.reason] ?? ''} `, h('span', { class: 'mono', text: `(${o.reason})` })),
+    h('p', {}, `${reasonText(o)} `, h('span', { class: 'mono', text: `(${o.reason})` })),
     t,
     sug ? h('p', {}, `Best lower-tier option: `, h('span', { class: 'mono', text: seatRange(sug.seats) }), ` (${TIER_NAME[sug.tier]}), shown on the map. A person decides.`) : h('p', { text: `${noSuggestionText(o) ?? 'No lower-tier option either'}. A person decides.` }));
 }
@@ -777,6 +807,7 @@ async function restartEngine() {
 async function afterRestart() {
   await client.ready; // never talk to a worker that is still booting (M-2)
   cancelSweep();
+  state.planning = false;
   state.info = client.info;
   state.engine = 'ready';
   $('#map').classList.remove('greyed');
@@ -793,6 +824,7 @@ async function afterRestart() {
 
 async function afterReset(info) {
   cancelSweep();
+  state.planning = false;
   state.info = info;
   state.active = new Set();
   state.desired = new Set();

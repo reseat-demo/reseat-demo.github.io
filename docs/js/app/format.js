@@ -39,6 +39,12 @@ export const seatLabel = (id) => { const p = splitSeat(id); return `${p.sec}·${
 
 export const TIER_NAME = { PLAT: 'Platinum', GOLD: 'Gold', SILVER: 'Silver' };
 
+// Reason sentence; a wheelchair party of 1 needs no companion seat (r3, R-d).
+export function reasonText(o) {
+  if (o.reason === 'NO_ACCESSIBLE_RUN' && o.party === 1) return 'No free accessible seat at the same or better tier.';
+  return REASON_TEXT[o.reason] ?? '';
+}
+
 export const REASON_TEXT = {
   NO_RUN_SAME_OR_BETTER_TIER: 'No block at the same or better tier.',
   NO_ACCESSIBLE_RUN: 'No accessible block with a companion seat at the same or better tier.',
