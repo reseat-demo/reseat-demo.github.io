@@ -43,3 +43,17 @@ test('R2-M1 a wait that is not cancelled resolves true', async () => {
   const clock = new SweepClock();
   assert.equal(await clock.wait(10), true);
 });
+
+test('R2-M1 SweepClock calls the timer functions unbound (browser "Illegal invocation")', async () => {
+  // like window.setTimeout: throws when invoked as a method of another object
+  function strictSet(fn, ms) { if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation'); return setTimeout(fn, ms); }
+  function strictClear(t) { if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation'); return clearTimeout(t); }
+  const clock = new SweepClock({ setTimer: strictSet, clearTimer: strictClear });
+  let ran = false;
+  clock.later(() => { ran = true; }, 5);
+  assert.equal(await clock.wait(20), true);
+  assert.equal(ran, true);
+  const w = clock.wait(5000);
+  clock.cancel();
+  assert.equal(await w, false);
+});

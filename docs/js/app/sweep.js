@@ -5,8 +5,10 @@
 
 export class SweepClock {
   constructor({ setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
-    this.setTimer = setTimer;
-    this.clearTimer = clearTimer;
+    // call the timer functions unbound: browsers throw "Illegal invocation" when
+    // setTimeout is called as a method of another object
+    this.setTimer = (fn, ms) => setTimer(fn, ms);
+    this.clearTimer = (t) => clearTimer(t);
     this.timers = new Set();
     this.waits = new Set();
     this.gen = 0;
