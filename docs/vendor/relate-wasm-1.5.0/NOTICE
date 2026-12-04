@@ -1,0 +1,7 @@
+This directory is an unmodified copy of the npm package @relate/relate-wasm
+version 1.5.0 (https://www.npmjs.com/package/@relate/relate-wasm,
+source: https://github.com/relatedb/relate), licensed under the Apache
+License, Version 2.0. A copy of the license is in LICENSE-Apache-2.0.txt.
+
+npm integrity: sha512-SmGrJMqaRWU8dPgGdPkHeb1i8o9HPo7YZOijlxNFvnR5jB82bOdzyml43yOqsGZCeCcUPP3VCri8uZ/STrvD4g==
+relate_bg.wasm sha256: 2d09fe9dc67edec690f84bd8feb097b25ffeb94eb9fd92074f7df4e7a551e5ac

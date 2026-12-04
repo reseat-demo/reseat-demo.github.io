@@ -1,0 +1,18 @@
+{
+  "name": "reseat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reseat: when the stage moves, find every affected seat, order and customer and propose reseats. Relate WASM, in the browser.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "gen": "node scripts/gen-venue.mjs",
+    "golden": "node scripts/make-golden.mjs",
+    "test": "node --test --test-concurrency=1 test/",
+    "serve": "node scripts/serve.mjs --port 8080"
+  },
+  "devDependencies": {
+    "@relate/relate-wasm": "1.5.0"
+  }
+}

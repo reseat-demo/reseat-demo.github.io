@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>spike</title></head><body><pre id="out">running…</pre>
+<script type="module">
+import { EngineClient } from './js/engine/client.js';
+const out = document.getElementById('out'); const log = (...a) => { out.textContent += '\n' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); };
+const R = window.spike = {};
+try {
+  const t0 = performance.now();
+  const c = new EngineClient({ onProgress: s => log('progress', s) });
+  const info = await c.start();
+  R.boot = { ...info, pageMs: performance.now() - t0 }; log('boot', R.boot);
+  let t = performance.now(); await c.call('setScenarios', { ids: ['FX-S1'] }); R.toggleS1 = performance.now() - t;
+  t = performance.now(); const imp = await c.call('impact'); R.impactS1 = { ms: performance.now() - t, engineMs: imp.elapsed_ms, orders: imp.orders };
+  t = performance.now(); const p = await c.call('plan'); R.planS1 = { ms: performance.now() - t, workerMs: p.ms, summary: p.summary };
+  await c.call('setScenarios', { ids: ['FX-S1', 'FX-S2', 'FX-S3'] });
+  t = performance.now(); const p3 = await c.call('plan'); R.planAll = { ms: performance.now() - t, workerMs: p3.ms, n: p3.orders.length };
+  t = performance.now(); await c.call('seatStates'); R.seatStatesMs = performance.now() - t;
+  log('perf', R);
+  // runaway query + stop
+  const run = c.call('console', { query: 'MATCH (a:Seat), (b:Seat), (c:Seat) RETURN count(*) AS n' }, { timeoutMs: 0 });
+  const tq = performance.now();
+  await new Promise(r => setTimeout(r, 1000));
+  const ts = performance.now();
+  const restart = c.restart('stop');
+  try { await run; R.runaway = 'finished?!'; } catch (e) { R.runaway = { rejectedAfterStopMs: performance.now() - ts, name: e.name }; }
+  const info2 = await restart; R.restart = { ms: performance.now() - ts, nodes: info2.nodes, relationships: info2.relationships };
+  log('stop', R.runaway, R.restart);
+  // trap hook off by default
+  try { await c.call('crash'); } catch (e) { R.crashHookOff = e.message; }
+  // OPFS persistence
+  const w1 = new Worker('./spike-opfs-worker.js', { type: 'module' });
+  const r1 = await new Promise(res => { w1.onmessage = e => res(e.data); w1.postMessage('write'); }); w1.terminate();
+  const w2 = new Worker('./spike-opfs-worker.js', { type: 'module' });
+  const r2 = await new Promise(res => { w2.onmessage = e => res(e.data); w2.postMessage('read'); }); w2.terminate();
+  R.opfs = { r1, r2 }; log('opfs', R.opfs);
+  if (performance.memory) R.heapMB = performance.memory.usedJSHeapSize / 1e6;
+  R.done = true; log('DONE', R.heapMB);
+} catch (e) { R.error = String(e); log('ERROR', e.name, e.message); }
+</script></body></html>
