@@ -1,6 +1,6 @@
 {
  "scenario": "S3",
- "rulesVersion": "r2",
+ "rulesVersion": "r3",
  "summary": {
   "affected": 5,
   "people": 19,
@@ -96,10 +96,10 @@
     "109-T-10"
    ],
    "newSeats": [
-    "102-A-15",
-    "102-A-16",
-    "102-A-17",
-    "102-A-18"
+    "102-A-8",
+    "102-A-9",
+    "102-A-10",
+    "102-A-11"
    ],
    "oldTier": "SILVER",
    "newTier": "SILVER",
@@ -157,9 +157,9 @@
     "109-T-3"
    ],
    "newSeats": [
-    "102-A-8",
-    "102-A-9",
-    "102-A-10"
+    "102-A-15",
+    "102-A-16",
+    "102-A-17"
    ],
    "oldTier": "SILVER",
    "newTier": "SILVER",

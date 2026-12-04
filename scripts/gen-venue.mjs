@@ -3,7 +3,7 @@
 // Usage: node scripts/gen-venue.mjs [--out docs/data/venue.json]
 //
 // Everything here is synthetic. Fixed seed + fixed planted cases => the same
-// bytes every run (checked by test/generator.test.mjs).
+// bytes every run (checked by test/data.test.mjs).
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

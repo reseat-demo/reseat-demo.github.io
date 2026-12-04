@@ -304,3 +304,47 @@ test('R9 S2: the two Platinum parties of 6 get different suggestions', () => {
   const b = plan.orders.find((x) => x.order === 'O-10242').suggestion.seats;
   assert.equal(a.filter((s) => b.includes(s)).length, 0);
 });
+
+// ---- QA rule points (rules r3) ----
+
+for (const name of PLANS) {
+  test(`R7 r3 (QA R-a): ties in the same row are broken by seat NUMBER, not string order (${name})`, () => {
+    const { plan } = planFor(name);
+    const keys = ['sameTier', 'tierDistance', 'sectionHops', 'kept', 'rowOrder', 'section'];
+    for (const o of plan.orders.filter((x) => x.status === 'MOVED')) {
+      const c = o.candidates;
+      for (let i = 1; i < c.length; i++) {
+        if (keys.every((k) => c[i][k] === c[i - 1][k])) assert.ok(c[i - 1].firstNum <= c[i].firstNum, `${o.order}: ${c[i - 1].seats[0]} before ${c[i].seats[0]}`);
+      }
+    }
+  });
+}
+
+test('R7 r3 (QA R-a): S2 O-10056 gets FL-A·H·4–5 (4 before 13)', () => {
+  const { plan } = planFor('S2');
+  assert.deepEqual(plan.orders.find((x) => x.order === 'O-10056').newSeats, ['FL-A-H-4', 'FL-A-H-5']);
+});
+
+test('R3 (QA R-d): a wheelchair party of 1 gets one accessible seat, no companion seat needed', () => {
+  const svc = freshService();
+  // a synthetic single wheelchair user on the free 104 platform seat 104-U-3 (killed by S1)
+  svc.run(`MATCH (s:Seat {id: '104-U-3'})
+    CREATE (:Customer {id: 'C-TEST', name: 'Test Single', lang: 'en'})-[:PLACED]->(o:Order {id: 'O-TEST1', placedAt: '2026-08-01T00:00:00Z', partySize: 1, notes: '', vip: false, needsAccessible: true})-[:HAS]->(:Ticket {id: 'T-TEST1'})-[:FOR]->(s)`);
+  svc.setScenarios(['FX-S1']);
+  const o = svc.plan().orders.find((x) => x.order === 'O-TEST1');
+  assert.equal(o.status, 'MOVED');
+  assert.equal(o.newSeats.length, 1);
+  const seat = svc.rows('MATCH (s:Seat {id: $id}) RETURN s.accessible AS a', { id: o.newSeats[0] })[0];
+  assert.equal(seat.a, true);
+});
+
+test('CSV (QA m10): Needs-decision rows carry the suggested block and tier', () => {
+  const { svc, plan } = planFor('S1');
+  const csv = svc.planCsv();
+  const lines = csv.slice(1).trimEnd().split('\r\n');
+  const head = lines[0].split(',');
+  assert.deepEqual(head.slice(-3), ['suggested_seats', 'suggested_tier', 'notice']);
+  const nd = plan.orders.find((x) => x.status === 'NEEDS_DECISION');
+  assert.ok(lines.some((l) => l.startsWith(nd.order) && l.includes(`${nd.suggestion.seats.join(' ')},SILVER,`)));
+  assert.ok(csv.includes('(Gold)') && !csv.includes('(GOLD)'), 'notice uses the tier name');
+});

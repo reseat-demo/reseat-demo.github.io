@@ -1,6 +1,6 @@
 {
  "scenario": "S2",
- "rulesVersion": "r2",
+ "rulesVersion": "r3",
  "summary": {
   "affected": 18,
   "people": 49,
@@ -390,8 +390,8 @@
     "FL-A-C-7"
    ],
    "newSeats": [
-    "FL-A-H-13",
-    "FL-A-H-14"
+    "FL-A-H-4",
+    "FL-A-H-5"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -415,8 +415,8 @@
     "FL-A-B-8"
    ],
    "newSeats": [
-    "FL-A-H-4",
-    "FL-A-H-5"
+    "FL-A-H-13",
+    "FL-A-H-14"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",

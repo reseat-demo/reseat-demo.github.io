@@ -1,6 +1,6 @@
 {
  "scenario": "S1+S2+S3",
- "rulesVersion": "r2",
+ "rulesVersion": "r3",
  "summary": {
   "affected": 30,
   "people": 89,
@@ -386,10 +386,10 @@
     "109-T-10"
    ],
    "newSeats": [
-    "102-A-15",
-    "102-A-16",
-    "102-A-17",
-    "102-A-18"
+    "102-A-8",
+    "102-A-9",
+    "102-A-10",
+    "102-A-11"
    ],
    "oldTier": "SILVER",
    "newTier": "SILVER",
@@ -501,9 +501,9 @@
     "109-T-3"
    ],
    "newSeats": [
-    "102-A-8",
-    "102-A-9",
-    "102-A-10"
+    "102-A-15",
+    "102-A-16",
+    "102-A-17"
    ],
    "oldTier": "SILVER",
    "newTier": "SILVER",
@@ -682,8 +682,8 @@
     "FL-A-C-7"
    ],
    "newSeats": [
-    "FL-A-H-13",
-    "FL-A-H-14"
+    "FL-A-H-4",
+    "FL-A-H-5"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",
@@ -707,8 +707,8 @@
     "FL-A-B-8"
    ],
    "newSeats": [
-    "FL-A-H-4",
-    "FL-A-H-5"
+    "FL-A-H-13",
+    "FL-A-H-14"
    ],
    "oldTier": "PLAT",
    "newTier": "PLAT",

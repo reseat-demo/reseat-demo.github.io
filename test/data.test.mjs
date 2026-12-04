@@ -1,7 +1,7 @@
 // Generator determinism, planted cases, Relate limits (M-03, M-14, NF-04).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { generate } from '../scripts/gen-venue.mjs';
 import { VENUE_TEXT, venue, freshService } from './helpers.mjs';
@@ -41,4 +41,7 @@ test('NF-07 vendored bundle is the pinned npm 1.5.0 file', () => {
   assert.equal(sha, '2d09fe9dc67edec690f84bd8feb097b25ffeb94eb9fd92074f7df4e7a551e5ac');
   const pkg = JSON.parse(readFileSync(new URL('../docs/vendor/relate-wasm-1.5.0/package.json', import.meta.url)));
   assert.equal(pkg.version, '1.5.0');
+  // the npm dev dependency (if installed) is the same file (QA m16)
+  const npmCopy = new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url);
+  if (existsSync(npmCopy)) assert.equal(createHash('sha256').update(readFileSync(npmCopy)).digest('hex'), sha);
 });

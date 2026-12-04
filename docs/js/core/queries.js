@@ -2,7 +2,7 @@
 // parameters; the one text-built part is the run length k in candidateQuery,
 // a whitelisted integer 1..8 (M-13).
 
-export const RULES_VERSION = 'r2';
+export const RULES_VERSION = 'r3';
 export const MAX_PARTY = 8;
 
 export const COUNTS = `MATCH (n) WITH count(n) AS nodes
@@ -109,17 +109,18 @@ WHERE a.id IN $own OR (a.state IN ['free', 'proposed'] AND NOT a.id IN $reserved
 ${run}
 WITH o, ht, sec, tier, r, hop, nodes(run) AS seats
 WHERE CASE WHEN o.needsAccessible
-        THEN seats[0].accessible AND any(s IN seats WHERE s.companion)
+        THEN seats[0].accessible AND (size(seats) = 1 OR any(s IN seats WHERE s.companion))
         ELSE none(s IN seats WHERE s.accessible OR s.companion) END
 RETURN [s IN seats | s.id] AS seats, sec.id AS section, tier.code AS tier,
        length(hop) AS sectionHops, size([s IN seats WHERE s.id IN $own]) AS kept,
        tier.rank = ht.rank AS sameTier, abs(tier.rank - ht.rank) AS tierDistance, r.order AS rowOrder,
-       [n IN nodes(hop) | n.id] AS hopPath
+       seats[0].num AS firstNum, [n IN nodes(hop) | n.id] AS hopPath
 // R7 (r2): same tier first, then the smallest tier change (smallest upgrade,
 // or for a lower-tier suggestion the smallest drop), then section hops, then
-// seats kept, then closer to the stage, then lowest seat id.
-// (For 'same-or-better' this equals ORDER BY sameTier DESC, tier.rank DESC, ...)
-ORDER BY sameTier DESC, tierDistance, sectionHops, kept DESC, rowOrder, seats[0]
+// seats kept, then closer to the stage, then section id, then lowest seat
+// NUMBER (r3: 4 before 13, not string order).
+// (For 'same-or-better' tierDistance equals ordering by tier.rank DESC.)
+ORDER BY sameTier DESC, tierDistance, sectionHops, kept DESC, rowOrder, section, firstNum
 LIMIT 5`;
 }
 
@@ -143,7 +144,7 @@ WITH CASE
   WHEN any(s IN seats WHERE s.state = 'held') THEN 'hold'
   WHEN tier.rank > ht.rank THEN 'tier'
   WHEN CASE WHEN o.needsAccessible
-         THEN NOT (seats[0].accessible AND any(s IN seats WHERE s.companion))
+         THEN NOT (seats[0].accessible AND (size(seats) = 1 OR any(s IN seats WHERE s.companion)))
          ELSE any(s IN seats WHERE s.accessible OR s.companion) END THEN 'accessibility'
   ELSE 'fits' END AS verdict
 RETURN verdict, count(*) AS runs
@@ -224,7 +225,7 @@ MATCH (sec)<-[:IN]-(:Row)<-[:IN]-(a:Seat)
 MATCH p = (a)${n > 1 ? `-[:NEXT_TO*${n - 1}]->(:Seat)` : ''}
 WITH o, nodes(p) AS seats
 WHERE all(s IN seats WHERE ${ok('s')})
-  AND CASE WHEN o.needsAccessible THEN seats[0].accessible AND any(s IN seats WHERE s.companion)
+  AND CASE WHEN o.needsAccessible THEN seats[0].accessible AND (size(seats) = 1 OR any(s IN seats WHERE s.companion))
       ELSE none(s IN seats WHERE s.accessible OR s.companion) END
 RETURN count(*) > 0 AS exists`;
 }

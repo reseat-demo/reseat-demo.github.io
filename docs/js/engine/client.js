@@ -30,9 +30,17 @@ export class EngineClient {
     this.pending = new Map();
     this.seq = 0;
     this.info = null;
+    this.ready = null; // resolves when the current worker has booted
+    this.restarting = null;
   }
 
-  async start() {
+  // Boot a worker. Every call made meanwhile waits for this (M-2).
+  start() {
+    this.ready = this.#boot();
+    return this.ready;
+  }
+
+  async #boot() {
     if (typeof WebAssembly !== 'object') throw new EngineError({ name: 'NoWasm', message: 'WebAssembly is not available in this browser' });
     if (typeof Worker !== 'function') throw new EngineError({ name: 'NoWorker', message: 'Web Workers are not available in this browser' });
     this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -42,7 +50,7 @@ export class EngineClient {
       this.#failAll(new EngineError({ name: 'WorkerError', message: e.message || 'the engine worker failed to start (module workers unsupported?)' }));
     };
     const u = (p) => new URL(p, this.base).href;
-    this.info = await this.call('boot', {
+    this.info = await this.#send('boot', {
       wasmUrl: u('vendor/relate-wasm-1.5.0/relate_bg.wasm'),
       dataUrl: u('data/venue.json'),
       loadUrl: u('cypher/load.cypher'),
@@ -51,7 +59,12 @@ export class EngineClient {
     return this.info;
   }
 
-  call(op, args, { timeoutMs = APP_TIMEOUT_MS, onTimeout = 'restart' } = {}) {
+  async call(op, args, opts = {}) {
+    if (this.ready) await this.ready;
+    return this.#send(op, args, opts);
+  }
+
+  #send(op, args, { timeoutMs = APP_TIMEOUT_MS, onTimeout = 'restart' } = {}) {
     if (!this.worker) return Promise.reject(new StoppedError('engine not running'));
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -62,7 +75,7 @@ export class EngineClient {
           const err = new StoppedError(`No answer after ${Math.round(timeoutMs / 1000)} s; the engine was stopped`);
           err.timeout = true;
           reject(err);
-          if (onTimeout === 'restart') this.restart('timeout');
+          if (onTimeout === 'restart') this.restart('timeout').catch(() => {});
           else this.terminate();
         }, timeoutMs);
       }
@@ -79,11 +92,19 @@ export class EngineClient {
 
   // Stop = terminate the worker (the only way to stop a running statement in
   // Relate WASM 1.5.0), then boot a fresh one from the seed.
-  async restart(reason = 'stop') {
+  restart(reason = 'stop') {
+    if (this.restarting) return this.restarting;
     this.terminate();
-    const info = await this.start();
-    this.onRestart(reason, info);
-    return info;
+    this.restarting = (async () => {
+      try {
+        const info = await this.start();
+        await this.onRestart(reason, info);
+        return info;
+      } finally {
+        this.restarting = null;
+      }
+    })();
+    return this.restarting;
   }
 
   #failAll(err) {

@@ -7,6 +7,8 @@ export const NOTICE_TEMPLATE_EN =
   'Your party of {party} has new seats together: {seats} ({tier}{upgrade}). ' +
   'Your original tickets stay valid until the new tickets are issued. No action is needed.';
 
+const TIER_NAME = { PLAT: 'Platinum', GOLD: 'Gold', SILVER: 'Silver' };
+
 export function noticeFor(o) {
   const upgrade = o.upgraded ? ', upgraded at no extra cost' : '';
   return NOTICE_TEMPLATE_EN
@@ -14,6 +16,6 @@ export function noticeFor(o) {
     .replace('{order}', o.order)
     .replace('{party}', String(o.party))
     .replace('{seats}', o.newSeats.join(', '))
-    .replace('{tier}', o.newTier)
+    .replace('{tier}', TIER_NAME[o.newTier] ?? o.newTier)
     .replace('{upgrade}', upgrade);
 }

@@ -12,10 +12,10 @@
 <h1>Run Reseat without the browser engine</h1>
 <p>If Relate could not start in this browser, the same graph and the same Cypher files run in two other ways. Both use the files in this site's folder (<code class="mono">data/venue.json</code>, <code class="mono">cypher/load.cypher</code>).</p>
 <h2>1. Node.js (same WASM bundle, no install beyond Node 22)</h2>
-<pre class="code">git clone &lt;this repository&gt;
+<pre class="code">git clone https://github.com/codefixerZ/reseat
 cd reseat
 npm test        # loads the graph headless and checks every scenario against the golden answers</pre>
-<h2>2. Relate CLI 1.5.x (optional)</h2>
+<h2>2. Relate CLI 1.5.x (optional, unverified)</h2>
 <p>Install the CLI from relatedb.ai or Homebrew. The CLI sends telemetry by default; switch it off first with <code class="mono">relate telemetry off</code> or set <code class="mono">DO_NOT_TRACK=1</code>.</p>
 <pre class="code">DO_NOT_TRACK=1 relate -d reseat.rl --fetch-params venue=docs/data/venue.json &lt; docs/cypher/load.cypher
 DO_NOT_TRACK=1 relate -d reseat.rl --json &lt; docs/cypher/impact-s1.cypher</pre>

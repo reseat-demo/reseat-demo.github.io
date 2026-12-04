@@ -26,7 +26,11 @@ const state = {
   steps: new Set(),
   lastMs: null,
   frameBox: null,
+  desired: null, // scenario switches as clicked, applied in order (m1)
+  sweepTimers: [],
+  sweepGen: 0,
 };
+let applyChain = Promise.resolve();
 
 const map = new SeatMap($('#map'), { onSeatClick });
 let client = null;
@@ -39,7 +43,7 @@ function chip(kind, text) {
 function readyChip() {
   const i = state.info;
   if (!i) return;
-  chip('ready', `Relate WASM ${i.version} · in this tab · ${n(i.nodes)} nodes · ${n(i.relationships)} relationships${state.lastMs !== null ? ` · ${ms(state.lastMs)}` : ''}`);
+  chip('ready', `Relate WASM ${i.version} · in this tab · ${n(i.nodes)} nodes · ${n(i.relationships)} relationships${state.lastMs !== null ? ` · ${state.lastMs < 1 ? '<1' : n(Math.round(state.lastMs))} ms` : ''}`);
 }
 function progress(frac) {
   $('#progress').style.width = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
@@ -75,9 +79,16 @@ async function boot() {
     renderSwitches();
   } catch { /* outline is cosmetic; the engine boot reports real errors */ }
 
+  renderPanel(); // "Loading the venue into Relate…" while booting (m7)
   client = new EngineClient({
     base: new URL('../../', import.meta.url),
     hooks: HOOKS,
+    // after a timeout the client restarts the worker itself; re-apply the UI state once it is up (M-2)
+    onRestart: async (reason) => {
+      if (reason !== 'timeout') return;
+      await afterRestart();
+      notice('#ws-notice', 'info', 'The engine did not answer in time, so it was restarted and the data reloaded. Scenario re-applied; the plan was cleared.');
+    },
     onProgress: (p) => {
       if (p.stage === 'wasm') {
         const t = p.total || 1;
@@ -121,7 +132,7 @@ function bootFailed(e) {
     h('p', { text: 'Cause:' }),
     h('pre', { class: 'mono', text: cause }),
     h('p', { text: 'Supported browsers: Chrome, Edge and Firefox 120 or newer, Safari 17 or newer, on a desktop. WebAssembly and module workers must be enabled.' }),
-    h('p', {}, h('a', { href: 'cli.html', text: 'Run it from the CLI instead →' })),
+    h('p', {}, h('a', { href: 'cli.html', text: 'Other ways to run it (Node.js tests, optional CLI) →' })),
   );
   $('#mapwrap').append(panel);
   renderPanel();
@@ -137,6 +148,7 @@ async function refresh({ frame = false } = {}) {
   state.impact = impact;
   took(impact.elapsed_ms);
   state.active = new Set(fixtures.filter((f) => f.active && f.kind !== 'custom').map((f) => f.id));
+  if (!state.desired || sameSet([...state.active], state.desired)) state.desired = new Set(state.active);
   drawSeats();
   renderSwitches();
   renderPanel();
@@ -176,8 +188,9 @@ function renderSwitches() {
   const focused = document.activeElement?.dataset?.fx;
   clear(ul);
   const list = state.fixtures.length ? state.fixtures.filter((f) => f.kind !== 'custom') : (state.outline?.fixtures ?? []);
+  const want = state.desired ?? state.active;
   for (const f of list) {
-    const on = state.active.has(f.id);
+    const on = want.has(f.id);
     const where = f.name.match(/\(([^)]+)\)/)?.[1] ?? '';
     const meta = f.seats !== undefined ? `${where} · ${plural(f.seats, 'seat')} · ${n(f.sold)} sold` : where;
     const btn = h('button', {
@@ -192,24 +205,50 @@ function renderSwitches() {
     if (focused === f.id) btn.focus();
   }
   for (const li of $$('#try li')) li.classList.toggle('done', state.steps.has(li.dataset.step));
+  const custom = state.fixtures.find((f) => f.kind === 'custom' && f.active);
+  const cs = $('#custom-status');
+  cs.hidden = !custom;
+  cs.textContent = custom ? `Custom kill on · ${plural(custom.seats, 'seat')} · ${n(custom.sold)} sold` : '';
 }
 
-async function toggleScenario(id) {
+// Clicks update the wanted set at once and are applied to the engine in order,
+// so quick clicks on S1, S2, S3 all count (m1).
+function toggleScenario(id) {
   if (state.engine !== 'ready') return;
-  const next = new Set(state.active);
+  const next = new Set(state.desired ?? state.active);
   if (next.has(id)) next.delete(id); else next.add(id);
+  state.desired = next;
+  cancelSweep();
   closeWhy(false);
   state.plan = null;
   map.clearLeaders();
-  try {
-    const t0 = performance.now();
-    await client.call('setScenarios', { ids: [...next] });
-    await refresh({ frame: true });
-    took(performance.now() - t0);
-    if (next.has('FX-S1')) step('s1');
-    const f = state.fixtures.find((x) => x.id === id);
-    announce(`${f.scenario} ${next.has(id) ? 'on' : 'off'}: ${plural(state.impact.orders, 'order')} affected`);
-  } catch (e) { engineFailed(e); }
+  renderSwitches();
+  applyChain = applyChain.then(() => applyScenarios(id)).catch(engineFailed);
+}
+
+async function applyScenarios(id) {
+  const ids = [...state.desired];
+  const t0 = performance.now();
+  await client.call('setScenarios', { ids });
+  if (!sameSet(ids, state.desired)) return; // a newer click is queued behind this one
+  await refresh({ frame: true });
+  took(performance.now() - t0);
+  if (state.active.has('FX-S1')) step('s1');
+  const f = state.fixtures.find((x) => x.id === id);
+  announce(`${f.scenario} ${state.active.has(id) ? 'on' : 'off'}: ${plural(state.impact.orders, 'order')} affected`);
+}
+
+function sameSet(a, b) {
+  const B = b instanceof Set ? b : new Set(b);
+  return a.length === B.size && a.every((x) => B.has(x));
+}
+
+// Stop the reseat sweep and drop its overlays on any state change (M-3).
+function cancelSweep() {
+  state.sweepGen++;
+  for (const t of state.sweepTimers) clearTimeout(t);
+  state.sweepTimers = [];
+  state.pendingRows = null;
 }
 
 function step(k) {
@@ -222,6 +261,7 @@ async function applyCustom() {
   const err = $('#kill-err');
   err.textContent = '';
   try {
+    cancelSweep();
     closeWhy(false);
     const r = await client.call('customKill', { text });
     if (!r.ok) { err.textContent = r.error; return; }
@@ -237,7 +277,10 @@ async function applyCustom() {
 async function clearCustom() {
   $('#kill-err').textContent = '';
   try {
+    cancelSweep();
+    closeWhy(false);
     await client.call('clearCustom');
+    $('#kill-ids').value = '';
     state.customText = '';
     state.customIds = null;
     state.plan = null;
@@ -285,7 +328,7 @@ function renderPanel() {
       h('p', { class: 'num', text: `Venue: ${n(seats)} seats · ${n(sold)} sold · ${n(held)} held` })));
     return;
   }
-  const title = activeFx.map((f) => `${f.scenario} ${f.name.replace(/\s*\(.*\)$/, '')}`).join(' + ').toUpperCase();
+  const title = activeFx.map((f) => (f.kind === 'custom' ? 'Custom kill' : `${f.scenario} ${f.name.replace(/\s*\(.*\)$/, '')}`)).join(' + ').toUpperCase();
   const sum = h('section', { class: 'summary' }, h('h2', { text: title }));
   if (imp.orders === 0) {
     sum.append(h('p', { class: 'headline', text: `${activeFx.map((f) => f.scenario).join(' + ')} kills ${plural(imp.killed, 'seat')}. None were sold, so nobody needs to move.` }));
@@ -321,7 +364,7 @@ function renderPanel() {
 
 function orderStub(r, o) {
   const tags = h('span', { class: 'tags' });
-  if (r.accessible) tags.append(h('span', { class: 'tag', text: '♿ Access' }));
+  if (r.accessible) tags.append(h('span', { class: 'tag' }, wheelchairMark(), ' Access'));
   if (r.vip) tags.append(h('span', { class: 'tag', text: 'VIP' }));
   const seatsLine = h('div', { class: 'seats-line' }, h('span', { class: 'k', text: `${seatRange(r.killedSeats)} killed` }));
   const body = h('div', { class: 'body' },
@@ -373,7 +416,8 @@ async function propose() {
   // aria-disabled (not disabled) so keyboard focus stays on the button
   if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(state.impact.orders, 'order')}…`; }
   try {
-    const plan = await client.call('plan', {}, { timeoutMs: 30000 });
+    cancelSweep();
+    const plan = await client.call('plan', {}, { timeoutMs: 120000 });
     state.plan = plan;
     took(plan.ms);
     state.states = await client.call('seatStates');
@@ -395,6 +439,7 @@ async function sweep(plan) {
     renderPanel();
     for (const o of moved) addLeader(o, false);
     updateExport(); updateMapLabel();
+    framePlan(plan);
     return;
   }
   const pending = new Set(moved.flatMap((o) => o.newSeats.filter((s2) => !o.oldSeats.includes(s2))));
@@ -403,22 +448,38 @@ async function sweep(plan) {
   renderPanel();
   updateExport();
   const STEP = 140, CAP = 1600, LINE = 220;
+  const gen = state.sweepGen;
+  const later = (fn, t) => state.sweepTimers.push(setTimeout(() => { if (gen === state.sweepGen) fn(); }, t));
   const steps = plan.orders.slice(0, 10);
   const rest = plan.orders.slice(10);
   const gap = Math.min(STEP, (CAP - LINE) / Math.max(1, steps.length + (rest.length ? 1 : 0)));
   const play = (o) => {
-    state.pendingRows.delete(o.order);
+    state.pendingRows?.delete(o.order);
     $(`.outcome[data-order="${o.order}"]`)?.classList.remove('pending');
     if (o.status === 'MOVED') {
       addLeader(o, true);
-      setTimeout(() => map.reveal(o.newSeats.filter((x) => pending.has(x))), LINE);
+      later(() => map.reveal(o.newSeats.filter((x) => pending.has(x))), LINE);
     }
   };
-  for (let i = 0; i < steps.length; i++) setTimeout(() => play(steps[i]), i * gap);
-  if (rest.length) setTimeout(() => rest.forEach(play), steps.length * gap);
-  await new Promise((r) => setTimeout(r, Math.min(CAP, (steps.length + 1) * gap + LINE)));
+  for (let i = 0; i < steps.length; i++) later(() => play(steps[i]), i * gap);
+  if (rest.length) later(() => rest.forEach(play), steps.length * gap);
+  await new Promise((r) => later(r, Math.min(CAP, (steps.length + 1) * gap + LINE)));
+  if (gen !== state.sweepGen) return;
+  state.sweepTimers = [];
   state.pendingRows = null;
+  framePlan(plan);
   updateMapLabel();
+}
+
+// After a plan, show where people go too, not only the killed block (m3).
+function framePlan(plan) {
+  const ids = plan.orders.flatMap((o) => [...o.killedSeats, ...o.newSeats]);
+  const box = map.bbox(ids, 0);
+  if (!box) return;
+  const secs = [...new Set(ids.map((id) => map.seats[map.index.get(id)]?.section).filter(Boolean))];
+  state.frameBox = map.union(box, map.sectionBox(secs));
+  map.frame(state.frameBox, 3);
+  drawScale();
 }
 
 function addLeader(o, animate) {
@@ -428,6 +489,7 @@ function addLeader(o, animate) {
 }
 
 async function clearPlan() {
+  cancelSweep();
   closeWhy(false);
   try {
     await client.call('clearPlan');
@@ -449,9 +511,14 @@ async function openWhy(orderId) {
   const o = why.row;
   const d = $('#drawer');
   clear(d);
+  // drawer height from the workspace height (M-1): roomy at 1440x900, still fits 1280x720
+  const ws = $('#view-workspace');
+  const drawerH = Math.round(Math.max(300, Math.min(500, ws.clientHeight * 0.6)));
+  ws.style.setProperty('--drawer-h', `${drawerH}px`);
+  ws.classList.add('why-open');
   d.hidden = false;
   const close = h('button', { class: 'btn quiet', onclick: () => closeWhy(true), text: 'Esc · Close' });
-  const title = h('h2', { id: 'why-title', tabindex: -1 }, `Why: ${o.order} · `, h('bdi', { text: o.customer }), ` · party of ${o.party}${o.accessible ? ' · ♿' : ''}`);
+  const title = h('h2', { id: 'why-title', tabindex: -1 }, `Why: ${o.order} · `, h('bdi', { text: o.customer }), ` · party of ${o.party}`, o.accessible ? [' · ', wheelchairMark()] : null);
   d.append(h('header', {}, title, close));
   const lanes = h('div', { class: 'lanes' });
   const hover = (node) => {
@@ -489,10 +556,10 @@ async function openWhy(orderId) {
   // cypher column
   const cy = h('div', { class: 'cypher' },
     h('h3', { class: 'label', text: 'Cypher' }),
-    h('pre', { class: 'code' }, highlight(why.query)),
-    h('pre', { class: 'code' }, highlight(Object.entries(why.params).map(([k, v]) => `$${k} = ${JSON.stringify(v)}`).join('\n'))),
-    h('p', { class: 'muted num', text: `${plural(o.candidates?.length ?? 0, 'candidate')} · ${ms(o.candidatesMs ?? 0)}` }),
+    h('pre', { class: 'code q', tabindex: 0, 'aria-label': 'Cypher query' }, highlight(why.query)),
+    h('pre', { class: 'code p', tabindex: 0, 'aria-label': 'Parameters' }, highlight(Object.entries(why.params).map(([k, v]) => `$${k} = ${JSON.stringify(v)}`).join('\n'))),
     h('div', { class: 'actions' },
+      h('span', { class: 'muted num grow', text: `${plural(o.candidates?.length ?? 0, 'candidate')} · ${ms(o.candidatesMs ?? 0)}` }),
       h('button', { class: 'btn', onclick: () => navigator.clipboard?.writeText(why.query), text: 'Copy' }),
       h('button', { class: 'btn', onclick: () => openInConsole(why.query, why.params), text: 'Open in console' })));
   d.append(h('div', { class: 'cols' }, lanes, cy));
@@ -505,9 +572,17 @@ async function openWhy(orderId) {
   if (hopPath && hopPath.length > 1) map.hopBadge(hopPath.at(-1), hopPath.length - 1);
   const rows = [...new Set(seats.map((x) => x.replace(/-\d+$/, '')))];
   map.seatNumbers(rows);
-  map.frame(map.union(map.bbox(seats, 0), map.sectionBox(hopPath ?? [])), 3, 360);
+  const svgRect = $('#map').getBoundingClientRect();
+  const inset = Math.max(0, svgRect.bottom - d.getBoundingClientRect().top);
+  map.frame(map.union(map.bbox(seats, 0), map.sectionBox(hopPath ?? [])), 3, inset);
   drawScale();
-  title.focus();
+  $(`.stub[data-order="${orderId}"]`)?.scrollIntoView({ block: 'nearest' });
+  title.focus({ preventScroll: true });
+}
+
+// Wheelchair mark as text, not a colour emoji (UI-DESIGN §4: no emoji; QA m15).
+function wheelchairMark() {
+  return h('span', { class: 'wc', title: 'Wheelchair user' }, '\u267F\uFE0E', h('span', { class: 'sr-only', text: ' wheelchair' }));
 }
 
 function toneRun(c) {
@@ -526,18 +601,17 @@ function tally(o, why, hover) {
   const max = Math.max(1, ...rows.map(([k]) => c[k]));
   const t = h('div', { class: 'tally num', role: 'list' });
   for (const [k, label] of rows) {
-    t.append(h('span', { role: 'listitem', text: label }), h('span', {}, h('div', { class: `bar${k === 'tier' ? ' tier' : ''}`, 'data-w': c[k] })), h('span', { text: n(c[k]) }));
+    t.append(h('span', { role: 'listitem', text: label }), h('span', {}, h('div', { class: `bar${k === 'tier' ? ' tier' : ''}`, 'data-w': c[k] })), h('span', { class: 'count', text: n(c[k]) }));
   }
   // bar widths via CSSOM (CSP: no inline style attributes)
   queueMicrotask(() => $$('.tally .bar', t).forEach((b) => { b.style.width = `${Math.max(2, (Number(b.dataset.w) / max) * 100)}%`; }));
   const sug = o.suggestion;
+  void hover;
   return h('section', {},
-    h('h3', { class: 'label', text: '2 Why no block' }),
+    h('h3', { class: 'label', text: `2 Why no block (runs of ${o.party} adjacent seats within reach, by the first rule they fail)` }),
     h('p', {}, `${REASON_TEXT[o.reason] ?? ''} `, h('span', { class: 'mono', text: `(${o.reason})` })),
-    h('p', { class: 'muted', text: `Every run of ${o.party} adjacent seats reachable from ${o.oldSection}, counted under the first rule it fails:` }),
     t,
-    sug ? h('p', {}, `Best lower-tier option: `, h('span', { class: 'mono', text: seatRange(sug.seats) }), ` (${TIER_NAME[sug.tier]}). A person decides.`) : h('p', { text: 'No lower-tier option either. A person decides.' }),
-    sug && why.run ? renderLane(fromRelatePath(why.run), { title: 'Suggested run', onHover: hover }) : null);
+    sug ? h('p', {}, `Best lower-tier option: `, h('span', { class: 'mono', text: seatRange(sug.seats) }), ` (${TIER_NAME[sug.tier]}), shown on the map. A person decides.`) : h('p', { text: 'No lower-tier option either. A person decides.' }));
 }
 
 function closeWhy(restoreFocus) {
@@ -547,6 +621,7 @@ function closeWhy(restoreFocus) {
   const d = $('#drawer');
   d.hidden = true;
   clear(d);
+  $('#view-workspace').classList.toggle('why-open', false);
   map.highlight(null);
   map.ring(null);
   map.outlineSections([], 'hop');
@@ -580,12 +655,14 @@ async function renderHolds() {
     h('p', { class: 'sub', text: 'A hold can cover a section, a row or one seat. The graph walks the coverage down to the seat.' })));
   const ul = h('ul', { class: 'holds-list' });
   for (const r of pf.soldUnderHold) {
-    const c = fromRelatePath(r.chain);
+    // hold -> ... -> seat only (the ticket and order are named in the title), compact so it fits the panel (m2)
+    const seatAt = r.chain.findIndex((x) => x.kind === 'node' && x.labels?.[0] === 'Seat');
+    const c = fromRelatePath(r.chain.slice(0, seatAt + 1));
     const target = r.path[1];
     const go = () => frameHold(target, r.seat);
     ul.append(h('li', {}, h('div', { class: 'hold-row', role: 'button', tabindex: 0, 'aria-label': `Show ${r.seat} and the ${r.kind} hold coverage on the map`, onclick: go, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } } },
       h('div', { class: 'h1' }, `${cap(r.kind)} hold covers sold seat `, h('span', { class: 'mono', text: seatRange([r.seat]) }), ` (order ${r.order})`),
-      renderLane(c, { title: `Hold coverage ${r.hold}` }))));
+      renderLane(c, { title: `Hold coverage ${r.hold}`, compact: true }))));
   }
   p.append(ul);
   if (pf.doubleHold.length) {
@@ -664,6 +741,7 @@ function updateMapLabel() {
 function engineFailed(e) {
   console.error(e);
   if (e instanceof EngineError && e.trap) {
+    cancelSweep();
     state.engine = 'stopped';
     chip('stopped', 'Engine stopped');
     $('#map').classList.add('greyed');
@@ -672,8 +750,13 @@ function engineFailed(e) {
     return;
   }
   if (e instanceof StoppedError) {
-    notice('#ws-notice', 'info', e.message);
-    afterRestart();
+    cancelSweep();
+    if (e.timeout) {
+      state.engine = 'restarting';
+      chip('loading', 'Restarting Relate…');
+      renderSwitches();
+      notice('#ws-notice', 'info', `${e.message}. Restarting the engine and reloading the data…`);
+    }
     return;
   }
   notice('#ws-notice', 'error', `Relate said: ${e.message}`);
@@ -692,6 +775,8 @@ async function restartEngine() {
 
 // After any restart (Stop, timeout, trap): re-apply the scenario switches and custom kill.
 async function afterRestart() {
+  await client.ready; // never talk to a worker that is still booting (M-2)
+  cancelSweep();
   state.info = client.info;
   state.engine = 'ready';
   $('#map').classList.remove('greyed');
@@ -699,7 +784,7 @@ async function afterRestart() {
   holdsLoaded = false;
   map.clearLeaders();
   closeWhy(false);
-  await client.call('setScenarios', { ids: [...state.active] });
+  await client.call('setScenarios', { ids: [...(state.desired ?? state.active)] });
   if (state.customText) await client.call('customKill', { text: state.customText });
   state.info = await client.call('info');
   readyChip();
@@ -707,8 +792,11 @@ async function afterRestart() {
 }
 
 async function afterReset(info) {
+  cancelSweep();
   state.info = info;
   state.active = new Set();
+  state.desired = new Set();
+  $('#kill-ids').value = '';
   state.customText = '';
   state.customIds = null;
   state.plan = null;

@@ -11,6 +11,7 @@ let db = null;
 let dead = false;
 let testHooks = false;
 let seed = null;
+let booting = null;
 
 const OPS = {
   async boot({ dataUrl, loadUrl, wasmUrl, hooks }) {
@@ -107,7 +108,10 @@ self.onmessage = async (e) => {
   const fn = OPS[op];
   if (!fn) return post({ id, ok: false, error: { name: 'Error', message: `unknown op ${op}` } });
   try {
-    const result = await fn(args || {});
+    if (op === 'boot') booting = fn(args || {});
+    else if (booting) await booting.catch(() => {});
+    if (op !== 'boot' && !svc) throw new Error('engine not ready');
+    const result = op === 'boot' ? await booting : await fn(args || {});
     post({ id, ok: true, result });
   } catch (err) {
     const trap = isWasmTrap(err);

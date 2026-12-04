@@ -41,6 +41,7 @@
         <div class="row"><button class="btn" id="kill-apply">Apply</button><button class="btn quiet" id="kill-clear">Clear custom kill</button></div>
         <div class="field-error" id="kill-err" role="alert"></div>
       </details>
+      <p class="muted" id="custom-status" hidden></p>
       <section class="try" aria-labelledby="try-h">
         <h2 class="label" id="try-h">Try this</h2>
         <ol id="try">
@@ -71,7 +72,6 @@
           <button class="btn" id="zoom-fit">Fit</button>
         </div>
       </div>
-      <section class="drawer" id="drawer" hidden aria-labelledby="why-title" role="region"></section>
     </section>
 
     <aside class="panel" aria-label="Orders and holds">
@@ -82,6 +82,8 @@
       <div class="tabpanel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders"></div>
       <div class="tabpanel" role="tabpanel" id="panel-holds" aria-labelledby="tab-holds" hidden></div>
     </aside>
+    <!-- Why drawer: spans the map and the right panel so the three lanes and the Cypher fit (M-1) -->
+    <section class="drawer" id="drawer" hidden aria-labelledby="why-title" role="region"></section>
   </main>
 
   <main class="console" id="view-console" hidden>
@@ -97,13 +99,14 @@
         <label class="label" for="params">Params (JSON)</label>
         <input class="params" id="params" spellcheck="false" value="{}">
         <div class="bar">
-          <button class="btn primary" id="run">Run <span class="muted" aria-hidden="true">⌘↵</span></button>
+          <button class="btn primary" id="run">Run <span class="kbd" id="run-kbd" aria-hidden="true">Ctrl+Enter</span></button>
           <button class="btn" id="stop" hidden>Stop</button>
           <button class="btn" id="reset">Reset data</button>
           <span class="grow"></span>
           <span class="muted num" id="console-ms"></span>
         </div>
         <div class="err" id="console-err" role="alert"></div>
+        <div class="muted mono" id="console-summary" aria-live="polite"></div>
       </div>
       <div class="result" id="result">
         <div class="tabs" role="tablist" id="result-tabs" hidden>

@@ -13,6 +13,8 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
   let view = 'table';
 
   loadExamples();
+  const mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+  $('#run-kbd').textContent = mac ? '⌘↵' : 'Ctrl+Enter';
 
   async function loadExamples() {
     const ul = $('#examples');
@@ -57,6 +59,7 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
     $('#stop').hidden = false;
     $('#run').disabled = true;
     $('#console-ms').textContent = 'running…';
+    $('#console-summary').textContent = '';
     clear($('#console-notice'));
     try {
       const { env, render } = await getClient().call('console', { query, params }, { timeoutMs: 0 });
@@ -68,6 +71,8 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
         last = { env, render };
         $('#result').classList.remove('stale');
         $('#console-ms').textContent = `${env.rows.length} rows · ${ms(env.elapsed_ms)}`;
+        // Relate's own renderResult summary line: row count and any write statistics (m9)
+        $('#console-summary').textContent = renderSummary(render);
         took(env.elapsed_ms);
         draw();
       }
@@ -102,6 +107,15 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
     } catch (e) {
       notice('#console-notice', 'error', `Reset failed: ${e.message}`);
     }
+  }
+
+  // The summary line from Relate's renderResult: tables end with "N rows",
+  // graph (gram) and write results start with a "// ..." comment line.
+  function renderSummary(render) {
+    if (!render?.text) return '';
+    const lines = render.text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const line = lines.find((l) => l.startsWith('//')) ?? (render.kind === 'table' ? lines.at(-1) : '');
+    return line ? `renderResult (${render.kind}): ${line.replace(/^\/\/\s*/, '')}` : '';
   }
 
   function pathsOf(env) {

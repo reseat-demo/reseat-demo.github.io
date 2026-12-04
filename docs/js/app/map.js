@@ -71,9 +71,8 @@ export class SeatMap {
       if (sec.labelSide === 'top') { lx = sec.x; ly = sec.y - 0.5; }
       else if (sec.labelSide === 'left') { lx = sec.x; ly = sec.y - 0.5; }
       else { lx = sec.x + sec.w; ly = sec.y - 0.5; anchor = 'end'; }
-      const tierShort = { PLAT: 'A', GOLD: 'B', SILVER: 'C' }[sec.tier] ?? sec.tier;
-      this.gSections.append(r, s('text', { class: 'sec-label', x: lx, y: ly, 'text-anchor': anchor, text: `${sec.id} · ${sec.tier}` }));
-      void tierShort;
+      const tierName = { PLAT: 'Platinum', GOLD: 'Gold', SILVER: 'Silver' }[sec.tier] ?? sec.tier;
+      this.gSections.append(r, s('text', { class: 'sec-label', x: lx, y: ly, 'text-anchor': anchor, text: `${sec.id} · ${tierName}` }));
     }
     const xs = outline.sections.flatMap((x) => [x.x, x.x + x.w]).concat([st.x, st.x + st.w]);
     const ys = outline.sections.flatMap((x) => [x.y, x.y + x.h]).concat([st.y, st.y + st.h]);

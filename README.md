@@ -28,12 +28,14 @@ Tickets often go on sale before the production design is final. When the rig is 
 | 0:00 | Open the demo link | Header: `Relate WASM 1.5.0 · in this tab · 14,790 nodes · 23,656 relationships`. Seat map drawn to scale. |
 | 0:30 | **S1 Camera platform** (left) | Killed seats get a vermillion ✕ under the hatched platform. Right panel: `7 orders · 21 people · 1 wheelchair party`, `24 seats killed: 19 sold · 5 unsold`. |
 | 1:00 | **Propose reseats** | Blue leader lines sweep to the new blocks: `6 moved together · 0 upgraded · 1 needs a decision`. |
-| 1:30 | Click the **wheelchair party** row (O-10025) | Why drawer: kill chain fixture → seat → ticket → order → customer; the new accessible + companion pair (`NEXT_TO`) in Section 105; the 1-hop section path 104 → 105; the exact Cypher, its parameters and timing. |
+| 1:30 | Click the **wheelchair party** row (O-10025) | Why drawer: kill chain fixture → seat → ticket → order → customer; the new accessible + companion pair (`NEXT_TO`) in Section 105; 104 → 105, 1 section away; the exact Cypher, its parameters and timing. |
 | 2:30 | Click the **party of 6** (O-10003, Needs decision) | No block of 6 at Gold or better. Every candidate run counted under the rule it fails; the best lower-tier option (Section 103, Silver). A person decides. |
 | 3:00 | **Console** (top right) → "Search notes + affected only" → **Run** | Full-text search on order notes chained with a graph walk to killed seats, in one statement. Other examples show tables or paths (Path tab). Try "Runaway query (press Stop)" → **Stop** (the engine is restarted and the data reloaded in about a second). |
 | 4:00 | **Holds** tab; **Export** | Two sold seats under exclusive holds, one through a section hold, one through a row hold, each with its coverage path. Plan CSV and kill sheet CSV. |
 
 Also try S2 (stage thrust, 18 orders; two parties of 6 need a decision and get different lower-tier suggestions) and S3 (sound desk in Section 109: the empty Section 110 next door is under a sponsor hold on the whole section, so the four Silver parties move to Silver blocks in 101–102 rather than being upgraded to the floor; a wheelchair party of 5 has no accessible block and needs a decision).
+
+Best on a desktop screen 1280 px wide or more; at 1024 px the panels narrow, and below 1024 px they stack.
 
 ## Run it locally (no build step)
 
@@ -53,7 +55,7 @@ Supported browsers: Chrome, Edge and Firefox 120+, Safari 17+, desktop. Tested s
 
 ```sh
 npm ci --ignore-scripts      # one dev dependency: @relate/relate-wasm 1.5.0 (no install script)
-npm test                     # Node 22; ~75 s
+npm test                     # Node 22; about 80 s
 ```
 
 The tests load the **same vendored WASM bundle the site ships** (`docs/vendor/relate-wasm-1.5.0/`) headless with `initSync`, build the graph from `docs/data/venue.json` + `docs/cypher/load.cypher`, and check every acceptance criterion they can: impact and plans equal the golden files in `test/golden/`, plan invariants checked by separate Cypher queries (party together, no downgrade, accessibility, free seats only, no seat used twice), planted negative cases, injection attempts, CSV format, determinism.
@@ -81,16 +83,17 @@ spikes/                            day-1 feasibility spikes (kept for the record
 
 Nodes: `Venue`, `PriceTier`, `Section`, `Row`, `Seat`, `Fixture`, `Hold`, `Customer`, `Order`, `Ticket`, `Plan`. Relationships: `IN` (seat→row→section→venue), `PRICED_AS`, `NEXT_TO` (within a row, never across an aisle), `ADJACENT_TO` (sections), `KILLS`, `COVERS`, `PLACED`, `HAS`, `FOR`, `MOVED_TO`, `IN_PLAN`, `NEEDS_DECISION`. Indexes on every id, `Seat(state)`, and a full-text index on `Order.notes`. Max degree in the graph is 48.
 
-### Reseat rules (r2)
+### Reseat rules (r3)
 
 Processing order: wheelchair parties first, then larger parties, then earlier purchase, then order id. For each affected order the planner runs one candidate query (shown in the Why drawer) and takes the first row:
 
 - **Together:** the whole party (k = party size) on k seats in one row linked by `NEXT_TO`. Unaffected seats of a partly killed order count as available for that order, and a run that keeps them is preferred, so a party keeps the seats it can.
 - **No downgrade:** target tier same or better. Otherwise **Needs decision** (`NO_RUN_SAME_OR_BETTER_TIER`). Never assigned silently.
-- **Suggestions (R9):** after all moves, in processing order, each Needs-decision party gets the block with the smallest tier drop as an advisory suggestion. Suggestions never use a seat moved in the plan or suggested to an earlier party, and create no move.
-- **Accessibility:** a wheelchair party needs a run starting on an accessible seat and containing a companion seat, else `NO_ACCESSIBLE_RUN`. Other parties are never placed on accessible or companion seats.
+- **Suggestions (R9):** after all moves, in processing order, each Needs-decision party gets the block with the smallest tier drop as an advisory suggestion (for a wheelchair party: the nearest lower-tier accessible block, if any). Suggestions never use a seat moved in the plan or suggested to an earlier party, and create no move.
+- **Old seats stay taken:** a proposal is not applied, so a party's old seats (including unkilled seats of a party that moves as a whole) stay sold for the rest of the plan and are not offered to other parties.
+- **Accessibility:** a wheelchair party needs a run starting on an accessible seat and containing a companion seat (a party of 1 needs one accessible seat), else `NO_ACCESSIBLE_RUN`. Other parties are never placed on accessible or companion seats.
 - **Free only:** not sold, not killed, not under an active exclusive hold on the seat, its row or its section; not given to an earlier order in the same plan.
-- **Preference:** same tier first; if an upgrade is needed, the smallest one; then fewest sections away; then more of the party's own seats kept; then closer to the stage; then lowest seat id. A box office gives comparable seats before it gives away higher-priced inventory.
+- **Preference:** same tier first; if an upgrade is needed, the smallest one; then fewest sections away; then more of the party's own seats kept; then closer to the stage; then section id; then lowest seat number (seat 4 before seat 13). A box office gives comparable seats before it gives away higher-priced inventory.
 - **Deterministic:** same data + same scenarios → byte-identical plan (tested, also in the browser against the golden files).
 
 It is a greedy, explainable plan, not a global optimum.
@@ -99,7 +102,7 @@ It is a greedy, explainable plan, not a global optimum.
 
 Relate WASM **1.5.0** (`@relate/relate-wasm`, pinned and vendored), in a dedicated Web Worker, in memory:
 
-- `init`, `new RelateDb()`, `execute`, `executeScript` (the whole load script with one `$venue` parameter), `renderResult` (console results), `reset` (Reset data), `isWasmTrap` from `trap.js` (engine-stopped handling); `CALL dbms.components()` for the version shown in the header.
+- `init`, `new RelateDb()`, `execute`, `executeScript` (the whole load script with one `$venue` parameter), `renderResult` (the console's summary line under each result: row count and write statistics, as Relate formats them), `reset` (Reset data), `isWasmTrap` from `trap.js` (engine-stopped handling); `CALL dbms.components()` for the version shown in the header.
 - Cypher: quantified path patterns with an inline predicate for adjacent free seats `((x:Seat)-[:NEXT_TO]->(y:Seat WHERE …)){k-1}`; `ANY SHORTEST … {0,8}` for section distance; `[:IN*0..2]` for hold coverage; `EXISTS {}` and `COUNT {}` subqueries; `CREATE FULLTEXT INDEX` + `SEARCH … FULLTEXT INDEX` chained with a graph traversal (search notes, affected orders only); indexes.
 - Only APIs present in the published 1.5.0 package are used (checked against its `relate.d.ts`). Not used because not in 1.5.0: browser transactions, `classify`, `options`.
 - Relate WASM has no statement timeout in the browser, so the app runs it in a worker and **Stop** terminates the worker and reloads the seed.
@@ -117,11 +120,11 @@ relate -d reseat.rl --json < docs/cypher/impact-s1.cypher      # S1 impact, comp
 relate serve --database reseat.rl --mcp stdio --read-only        # read-only MCP for an agent
 ```
 
-An MCP host (e.g. Claude Code or Claude Desktop) would use the judge's own LLM subscription; this path is optional and not needed for the demo. Example questions: "Which orders lose seats if the camera platform goes in?", "Which sold seats are under a sponsor hold?", "How many free runs of 4 seats are left in Section 105?", "Which sections are one hop from 104?", "Which wheelchair parties are affected by any active fixture?".
+This path is optional, unverified, and not needed for the demo. No MCP host configuration is provided or tested; an MCP host would need the user's own LLM subscription. Example questions one could ask such a host: "Which orders lose seats if the camera platform goes in?", "Which sold seats are under a sponsor hold?", "How many free runs of 4 seats are left in Section 105?", "Which sections are one hop from 104?", "Which wheelchair parties are affected by any active fixture?".
 
 ## Status (2026-12-05)
 
-- Tested: Node 22 headless suite (all passing), and the judge path clicked through in a Chromium-based browser against a local static server (including Stop, engine restart after a simulated trap, Reset data, and a blocked `.wasm` showing the error panel). The browser's plans are byte-identical to the golden files.
+- Tested: Node 22 headless suite (all passing), and the judge path clicked through in a Chromium-based browser against a local static server at 1440×900, 1280×720 and 1024×768 (including Stop, engine restart after a simulated trap, Reset data, and a blocked `.wasm` showing the error panel). The browser's plans are byte-identical to the golden files. An independent QA oracle reproduced the golden plans.
 - Not tested yet: Firefox, Safari, a GitHub Pages deployment, a slower reference laptop, the Relate CLI/MCP path.
 
 ## Third-party
@@ -130,9 +133,11 @@ An MCP host (e.g. Claude Code or Claude Desktop) would use the judge's own LLM s
 - Nothing else at runtime: no CDN, no fonts, no analytics. A CSP meta tag restricts the page to its own origin.
 - Dev/test: Node 22 built-in test runner.
 
-## AI-use statement (draft, for the entrant to confirm)
+## AI-use statement
 
-AI coding assistants were used heavily to build this project. Claude Code (Anthropic) agents, working in business-analyst, UI-design, developer and QA roles under the entrant's direction, researched Relate's published package and docs, wrote the requirements and UI specification, and wrote the data generator, Cypher queries, planner, user interface, tests, golden files and this documentation. The entrant set the goals and constraints and made the decisions; _[entrant: state here what you reviewed or changed yourself before submitting]_. The product itself uses no AI model at runtime: every result comes from deterministic Cypher queries over synthetic data generated by a seeded script in this repository.
+> **DRAFT: not yet approved by the entrant.** The entrant must read, edit if needed, and approve this text before it is published. Remove this note when approved.
+
+Built with AI coding assistants (Claude Code) directing BA/UI/Dev/QA agents; the entrant chose the idea, reviewed and approved the work. The agents wrote the requirements, UI specification, data generator, Cypher queries, planner, user interface, tests, golden files and documentation. The product itself uses no AI model at runtime: every result comes from deterministic Cypher queries over synthetic data generated by a seeded script in this repository.
 
 ## License
 
