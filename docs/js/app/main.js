@@ -173,6 +173,7 @@ function frameScenario() {
 // ---------- left rail ----------
 function renderSwitches() {
   const ul = $('#switches');
+  const focused = document.activeElement?.dataset?.fx;
   clear(ul);
   const list = state.fixtures.length ? state.fixtures.filter((f) => f.kind !== 'custom') : (state.outline?.fixtures ?? []);
   for (const f of list) {
@@ -180,7 +181,7 @@ function renderSwitches() {
     const where = f.name.match(/\(([^)]+)\)/)?.[1] ?? '';
     const meta = f.seats !== undefined ? `${where} · ${plural(f.seats, 'seat')} · ${n(f.sold)} sold` : where;
     const btn = h('button', {
-      class: 'switch', role: 'switch', 'aria-checked': String(on), disabled: state.engine !== 'ready' ? true : null,
+      class: 'switch', role: 'switch', 'aria-checked': String(on), disabled: state.engine !== 'ready' ? true : null, 'data-fx': f.id,
       onclick: () => toggleScenario(f.id),
     },
       h('span', { class: 'knob', 'aria-hidden': 'true' }),
@@ -188,6 +189,7 @@ function renderSwitches() {
       on ? h('span', { class: 'on', text: 'On' }) : h('span'),
       h('span', { class: 'meta', text: meta }));
     ul.append(h('li', {}, btn));
+    if (focused === f.id) btn.focus();
   }
   for (const li of $$('#try li')) li.classList.toggle('done', state.steps.has(li.dataset.step));
 }
@@ -257,7 +259,16 @@ function onSeatClick(id) {
 // ---------- right panel ----------
 function renderPanel() {
   const p = $('#panel-orders');
+  const ae = document.activeElement;
+  // keep keyboard focus in place across re-renders (mouse clicks don't move focus)
+  const kb = ae && ae !== document.body && ae.matches(':focus-visible');
+  const focusOrder = kb && p.contains(ae) ? (ae.id === 'propose' ? '*first' : ae.dataset?.order ?? null) : null;
   clear(p);
+  queueMicrotask(() => {
+    if (!focusOrder) return;
+    const el = focusOrder === '*first' ? $('.stub', p) : $(`.stub[data-order="${focusOrder}"]`, p);
+    el?.focus({ preventScroll: true });
+  });
   if (state.engine !== 'ready' || !state.impact) {
     p.append(h('div', { class: 'empty' }, h('p', { text: state.engine === 'stopped' ? 'The engine is not running.' : 'Loading the venue into Relate…' })));
     return;
@@ -357,7 +368,10 @@ function unfocusOrder() {
 // ---------- plan + sweep ----------
 async function propose() {
   const btn = $('#propose');
-  if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(state.impact.orders, 'order')}…`; }
+  if (state.planning) return;
+  state.planning = true;
+  // aria-disabled (not disabled) so keyboard focus stays on the button
+  if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(state.impact.orders, 'order')}…`; }
   try {
     const plan = await client.call('plan', {}, { timeoutMs: 30000 });
     state.plan = plan;
@@ -367,7 +381,7 @@ async function propose() {
     await sweep(plan);
     const sm = plan.summary;
     announce(`Plan ready: ${n(sm.moved)} moved, ${n(sm.upgraded)} upgraded, ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}`);
-  } catch (e) { engineFailed(e); }
+  } catch (e) { engineFailed(e); } finally { state.planning = false; }
 }
 
 // The one animation (UI-DESIGN §8): orders play in processing order.

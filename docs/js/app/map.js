@@ -88,7 +88,7 @@ export class SeatMap {
       let box = f.w ? { x: f.x, y: f.y, w: f.w, h: f.h } : null;
       if (!box) box = this.bbox(killedSeatIds.filter(Boolean), 0.4); // custom: hull of its seats
       if (!box) continue;
-      const label = `${f.kind === 'custom' ? 'CUSTOM KILL' : f.name.replace(/\s*\(.*\)$/, '').toUpperCase()} · ${f.scenario}`;
+      const label = f.kind === 'custom' ? 'CUSTOM KILL' : `${f.name.replace(/\s*\(.*\)$/, '').toUpperCase()} · ${f.scenario}`;
       const tw = label.length * 0.33 + 0.6;
       this.gFixtures.append(s('g', { class: 'fixture' },
         s('rect', { class: 'fp', x: box.x, y: box.y, width: box.w, height: box.h }),

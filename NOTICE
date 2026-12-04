@@ -1,0 +1,14 @@
+Reseat
+Copyright (c) 2026 codefixerZ. Licensed under the MIT License (see LICENSE).
+
+This repository includes third-party software:
+
+  docs/vendor/relate-wasm-1.5.0/
+    @relate/relate-wasm 1.5.0 (https://github.com/relatedb/relate), an
+    unmodified copy of the npm package. Licensed under the Apache License,
+    Version 2.0. See docs/vendor/relate-wasm-1.5.0/NOTICE and
+    docs/vendor/relate-wasm-1.5.0/LICENSE-Apache-2.0.txt.
+
+All venue, customer and order data in docs/data/ is synthetic, produced by
+scripts/gen-venue.mjs. Any resemblance to real persons or companies is
+coincidental.
