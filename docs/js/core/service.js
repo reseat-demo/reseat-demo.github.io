@@ -235,12 +235,14 @@ export class ReseatService {
       const sParams = { orderId: row.order, own: row.own, reserved: [...reserved, ...suggested], tierMode: 'lower' };
       const sugg = this.rows(Q.candidateQuery(k), sParams);
       row.suggestion = sugg[0] ? { seats: sugg[0].seats, section: sugg[0].section, tier: sugg[0].tier, sectionHops: sugg[0].sectionHops, hopPath: sugg[0].hopPath } : null;
+      // why there is no suggestion: no tier below this one at all, or no free block in the lower tiers
+      row.noSuggestion = row.suggestion ? null : (Object.values(tiers).some((r) => r > tiers[row.oldTier]) ? 'NO_FREE_LOWER_RUN' : 'NO_LOWER_TIER');
       row.suggestionParams = sParams;
       if (row.suggestion) suggested.push(...row.suggestion.seats.filter((x) => !row.own.includes(x)));
       const need = `no run of ${k} at ${row.oldTier} or better${row.accessible ? ' with an accessible + companion seat' : ''}`;
       row.detail = row.suggestion
         ? `${need}; best lower-tier option: ${row.suggestion.seats[0]}..${row.suggestion.seats.at(-1)} (${row.suggestion.tier})`
-        : `${need}; no lower-tier option either`;
+        : `${need}; ${row.noSuggestion === 'NO_LOWER_TIER' ? 'no lower tier exists' : 'no lower-tier option either'}`;
       this.run(Q.WRITE_DECISION, { planId, orderId: row.order, rank: row.rank, reason: row.reason, detail: row.detail });
       delete row.own;
     }

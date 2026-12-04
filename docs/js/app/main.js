@@ -4,7 +4,7 @@
 import { EngineClient, EngineError, StoppedError } from '../engine/client.js';
 import { SeatMap } from './map.js';
 import { h, s, $, $$, clear, reducedMotion } from './dom.js';
-import { n, ms, secs, seatRange, plural, REASON_TEXT, TIER_NAME, highlight } from './format.js';
+import { n, ms, secs, seatRange, plural, REASON_TEXT, TIER_NAME, highlight, noSuggestionText } from './format.js';
 import { renderLane, fromRelatePath } from './chain.js';
 import { initConsole } from './console.js';
 
@@ -372,7 +372,7 @@ function orderStub(r, o) {
     seatsLine);
   if (o) {
     if (o.status === 'MOVED') seatsLine.append(' → ', h('span', { class: 'n', text: seatRange(o.newSeats) }));
-    else seatsLine.append(' → no block');
+    else seatsLine.append(' → no block', noSuggestionText(o) ? ` · ${noSuggestionText(o)}` : '');
     const badge = o.status === 'MOVED'
       ? h('span', { class: 'badge', text: o.upgraded ? `↑ Upgraded · ${TIER_NAME[o.newTier]}` : o.kept ? `■ Moved together · kept ${o.kept}` : '■ Moved together · same tier' })
       : h('span', { class: 'badge decide', text: '▲ Needs decision' });
@@ -611,7 +611,7 @@ function tally(o, why, hover) {
     h('h3', { class: 'label', text: `2 Why no block (runs of ${o.party} adjacent seats within reach, by the first rule they fail)` }),
     h('p', {}, `${REASON_TEXT[o.reason] ?? ''} `, h('span', { class: 'mono', text: `(${o.reason})` })),
     t,
-    sug ? h('p', {}, `Best lower-tier option: `, h('span', { class: 'mono', text: seatRange(sug.seats) }), ` (${TIER_NAME[sug.tier]}), shown on the map. A person decides.`) : h('p', { text: 'No lower-tier option either. A person decides.' }));
+    sug ? h('p', {}, `Best lower-tier option: `, h('span', { class: 'mono', text: seatRange(sug.seats) }), ` (${TIER_NAME[sug.tier]}), shown on the map. A person decides.`) : h('p', { text: `${noSuggestionText(o) ?? 'No lower-tier option either'}. A person decides.` }));
 }
 
 function closeWhy(restoreFocus) {

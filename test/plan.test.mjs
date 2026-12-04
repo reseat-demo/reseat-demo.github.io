@@ -348,3 +348,30 @@ test('CSV (QA m10): Needs-decision rows carry the suggested block and tier', () 
   assert.ok(lines.some((l) => l.startsWith(nd.order) && l.includes(`${nd.suggestion.seats.join(' ')},SILVER,`)));
   assert.ok(csv.includes('(Gold)') && !csv.includes('(GOLD)'), 'notice uses the tier name');
 });
+
+// ---- Draft 3 wording: say why a Needs-decision party has no suggestion ----
+
+test('Draft 3: a Needs-decision party in the lowest tier says "No lower tier exists" (O-10035, S3)', async () => {
+  const { noSuggestionText } = await import('../docs/js/app/format.js');
+  const { svc, plan } = planFor('S3');
+  const o = plan.orders.find((x) => x.order === planted['S3-wheelchair5']);
+  assert.equal(o.status, 'NEEDS_DECISION');
+  assert.equal(o.oldTier, 'SILVER');
+  assert.equal(o.suggestion, null);
+  assert.equal(o.noSuggestion, 'NO_LOWER_TIER');
+  assert.equal(noSuggestionText(o), 'No lower tier exists');
+  const detail = svc.rows('MATCH (:Order {id: $id})-[d:NEEDS_DECISION]->(:Plan) RETURN d.detail AS detail', { id: o.order })[0].detail;
+  assert.match(detail, /no lower tier exists$/);
+});
+
+test('Draft 3: orders with a suggestion, or that moved, show no such text', async () => {
+  const { noSuggestionText } = await import('../docs/js/app/format.js');
+  const { plan } = planFor('S1');
+  const p6 = plan.orders.find((x) => x.order === planted['S1-party6']);
+  assert.ok(p6.suggestion);
+  assert.equal(p6.noSuggestion, null);
+  assert.equal(noSuggestionText(p6), null);
+  for (const o of plan.orders.filter((x) => x.status === 'MOVED')) assert.equal(noSuggestionText(o), null);
+  // lower tiers exist but nothing is free there: the other wording
+  assert.equal(noSuggestionText({ status: 'NEEDS_DECISION', suggestion: null, noSuggestion: 'NO_FREE_LOWER_RUN' }), 'No lower-tier option either');
+});

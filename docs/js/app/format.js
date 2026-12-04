@@ -45,6 +45,14 @@ export const REASON_TEXT = {
   PARTY_TOO_LARGE: 'Party is larger than the planner handles.',
 };
 
+// Text for a Needs-decision order that has no lower-tier suggestion.
+export function noSuggestionText(o) {
+  if (!o || o.status !== 'NEEDS_DECISION' || o.suggestion) return null;
+  if (o.noSuggestion === 'NO_LOWER_TIER') return 'No lower tier exists';
+  if (o.noSuggestion === 'NO_FREE_LOWER_RUN') return 'No lower-tier option either';
+  return null;
+}
+
 export function plural(k, one, many = `${one}s`) {
   return `${n(k)} ${k === 1 ? one : many}`;
 }
