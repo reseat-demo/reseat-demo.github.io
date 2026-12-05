@@ -9,6 +9,12 @@ This repository includes third-party software:
     Version 2.0. See docs/vendor/relate-wasm-1.5.0/NOTICE and
     docs/vendor/relate-wasm-1.5.0/LICENSE-Apache-2.0.txt.
 
+  docs/vendor/inter/
+    Inter typeface (https://github.com/rsms/inter), Latin and Latin Extended
+    woff2 subsets, unmodified. Copyright 2020 The Inter Project Authors.
+    Licensed under the SIL Open Font License 1.1. See
+    docs/vendor/inter/LICENSE.txt.
+
 All venue, customer and order data in docs/data/ is synthetic, produced by
 scripts/gen-venue.mjs. Any resemblance to real persons or companies is
 coincidental.
