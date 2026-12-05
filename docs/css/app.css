@@ -679,3 +679,5 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
 /* m4: scroll cue at the bottom of the Why card when content sits below its fold */
 .why-more { position: sticky; bottom: -12px; display: flex; margin: 6px -14px -12px; width: calc(100% + 28px); justify-content: center; align-items: center; height: 30px; border: 0; border-top: 1px solid var(--line); background: linear-gradient(180deg, rgba(21,21,25,.85), var(--surface) 60%); color: var(--new); font: 600 12px var(--font-ui); cursor: pointer; border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .why-more:hover { color: var(--ink); }
+/* phones: a holds lane scrolls inside its row; the row itself never widens the page */
+.holds-list > li, .hold-row, .hold-row > div { min-width: 0; max-width: 100%; }
