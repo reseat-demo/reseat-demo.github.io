@@ -112,8 +112,8 @@ export class SeatMap {
       }
       const name = f.kind === 'custom' ? 'CUSTOM KILL' : f.name.replace(/\s*\(.*\)$/, '').toUpperCase();
       const full = f.kind === 'custom' ? name : `${name} · ${f.scenario}`;
-      const label = full.length * 0.66 + 0.8 <= box.w ? full : name;
-      const tw = Math.max(box.w, label.length * 0.66 + 0.8);
+      const label = full.length * 0.72 + 0.8 <= box.w ? full : name;
+      const tw = Math.max(box.w, label.length * 0.72 + 0.9);
       this.gFixtures.append(s('g', { class: 'fixture' },
         s('rect', { class: 'fp', x: box.x, y: box.y, width: box.w, height: box.h, rx: 0.2 }),
         s('rect', { class: 'tape', x: box.x, y: box.y + box.h + 0.15, width: tw, height: 1.5, rx: 0.2 }),

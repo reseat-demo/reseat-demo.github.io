@@ -232,9 +232,13 @@ export function whyGraphModel(why, ctx = {}) {
           link(fIdx, lIdx, runSeats.length === 2 ? 'NEXT_TO' : `NEXT_TO ×${runSeats.length - 1}`, 'go');
         }
       }
-      const more = (o.candidates?.length ?? 0) - 1;
+      // the planner keeps the best 5 runs; ctx.totalRuns is the full count when the card has it (QA m1)
+      const got = o.candidates?.length ?? 0;
+      const total = Number.isInteger(ctx.totalRuns) ? ctx.totalRuns : null;
+      const more = (total ?? got) - 1;
+      const atLeast = total === null && got >= 5;
       if (more > 0) {
-        const g = add({ kind: 'ghost', lane: 1, col: 4, inner: `+${more}`, name: `${more} more run${more === 1 ? '' : 's'}`, type: 'ranked behind' .toUpperCase() });
+        const g = add({ kind: 'ghost', lane: 1, col: 4, inner: `+${more > 999 ? '999' : more}${atLeast ? '…' : ''}`, name: `${atLeast ? `${more}+` : more} more run${more === 1 ? '' : 's'}`, type: 'ranked behind'.toUpperCase() });
         link(homeIdx, g, '', 'ctx');
       }
     } else {
@@ -371,8 +375,10 @@ export function renderWhyGraph(model, opts = {}) {
     const endCol = !L.vertical && n.col === 4;
     const nm = L.vertical
       ? s('text', { class: 'nm', x: x + R0 + 14, y: y - 1, 'text-anchor': 'start', text: clip(n.name, 26) })
-      : s('text', { class: `nm${endCol ? ' end' : ''}`, x: endCol ? x + R0 + 3 : x, y: y + 34, text: clip(n.name, 16) });
-    if (n.rtl) nm.setAttribute('direction', 'rtl');
+      : s('text', { class: `nm${endCol ? ' end' : ''}`, x: endCol ? x + R0 + 3 : x, y: y + 34, text: clip(n.name, 18) });
+    // RTL names: in the stacked layout "start" would run leftwards over the node, so anchor the
+    // visual left edge instead (QA m6)
+    if (n.rtl) { nm.setAttribute('direction', 'rtl'); if (L.vertical) nm.classList.add('rtl'); }
     const ty = L.vertical
       ? s('text', { class: 'ty', x: x + R0 + 14, y: y + 11, 'text-anchor': 'start', text: clip(n.type, 30) })
       : s('text', { class: `ty${endCol ? ' end' : ''}`, x: endCol ? x + R0 + 3 : x, y: y + 45, text: clip(n.type, 22) });

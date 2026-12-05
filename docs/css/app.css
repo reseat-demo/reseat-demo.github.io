@@ -664,3 +664,18 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
   .tabbar { flex-wrap: wrap; padding-right: 0; }
   .plan-tools { margin-left: 0; width: 100%; padding: 0 var(--s3) var(--s2); }
 }
+/* ---------- S+ round 3 (QA minors) ---------- */
+/* m7: the KPI denominator is text, so it uses a text colour (ink-3, >= 4.5:1) */
+.kpi b small { color: var(--ink-3); }
+/* m3: row tags wrap under the name line instead of being cut */
+.who .sub { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
+.who .sub .tag { white-space: nowrap; }
+/* m6: RTL names in the stacked Why graph start right of the node */
+.graph.vertical .g-node text.nm.rtl { text-anchor: end; }
+/* m3: below 1440 the engine chip drops "running in this tab" and keeps its counts */
+@media (max-width: 1439px) and (min-width: 1024px) { #chip-text .mid { display: none; } }
+/* m6: phones keep the holds lanes at their natural size and scroll them sideways */
+@media (max-width: 560px) { .lane.fit { overflow-x: auto; } .lane.fit svg { width: auto; max-width: none; } }
+/* m4: scroll cue at the bottom of the Why card when content sits below its fold */
+.why-more { position: sticky; bottom: -12px; display: flex; margin: 6px -14px -12px; width: calc(100% + 28px); justify-content: center; align-items: center; height: 30px; border: 0; border-top: 1px solid var(--line); background: linear-gradient(180deg, rgba(21,21,25,.85), var(--surface) 60%); color: var(--new); font: 600 12px var(--font-ui); cursor: pointer; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.why-more:hover { color: var(--ink); }

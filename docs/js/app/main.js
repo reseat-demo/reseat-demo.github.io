@@ -52,7 +52,7 @@ function readyChip() {
   if (!i) return;
   $('#chip').dataset.state = 'ready';
   const t = clear($('#chip-text'));
-  t.append(h('b', { text: `Relate WASM ${i.version}` }), ' running in this tab ', h('span', { class: 'rest', text: `· ${n(i.nodes)} nodes · ${n(i.relationships)} rels` }));
+  t.append(h('b', { text: `Relate WASM ${i.version}` }), h('span', { class: 'mid', text: ' running in this tab' }), ' ', h('span', { class: 'rest', text: `· ${n(i.nodes)} nodes · ${n(i.relationships)} rels` }));
   renderEngineCard();
 }
 function progress(frac) {
@@ -438,10 +438,14 @@ function compactIds(ids) {
 function renderTour() {
   const s1 = state.fixtures.find((f) => f.id === 'FX-S1') ?? state.outline?.fixtures?.find((f) => f.id === 'FX-S1');
   if (s1) $('#step-s1-sub').textContent = `${shortName(s1)} · ${where(s1)}`;
-  if (state.plan && !state.pendingRows) {
-    const sm = state.plan.summary;
-    $('#step-propose-sub').textContent = `${n(sm.moved)} of ${plural(sm.affected, 'party', 'parties')} moved together`;
-  }
+  // the tour follows the current state, so Clear plan, Stop, Reset or switching a change off un-tick it (QA m8)
+  const planShown = !!state.plan && !state.pendingRows;
+  const sm = planShown ? state.plan.summary : null;
+  $('#step-propose-sub').textContent = sm ? `${n(sm.moved)} of ${plural(sm.affected, 'party', 'parties')} moved together` : 'Every party moved together, if it fits';
+  const done = new Set();
+  if (state.fixtures.some((f) => f.active && f.kind !== 'custom')) done.add('s1');
+  if (planShown) done.add('propose');
+  if (planShown && state.whyAskedFor === state.plan) done.add('why');
   const ready = state.engine === 'ready';
   const can = {
     s1: ready && !state.active.has('FX-S1'),
@@ -449,17 +453,17 @@ function renderTour() {
     why: ready && !!state.plan && !state.pendingRows,
   };
   const order = ['s1', 'propose', 'why'];
-  const now = order.find((k) => !state.steps.has(k));
+  const now = order.find((k) => !done.has(k));
   for (const li of $$('#try li')) {
     const k = li.dataset.step;
-    li.classList.toggle('done', state.steps.has(k));
+    li.classList.toggle('done', done.has(k));
     li.classList.toggle('now', k === now);
-    $('.sdot', li).textContent = state.steps.has(k) ? '✓' : String(order.indexOf(k) + 1);
+    $('.sdot', li).textContent = done.has(k) ? '✓' : String(order.indexOf(k) + 1);
     const b = $('button', li);
     if (can[k]) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
     if (k === now) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
   }
-  $('#try-count').textContent = `${Math.min(3, state.steps.size + (now ? 1 : 0))} of 3`;
+  $('#try-count').textContent = `${Math.min(3, done.size + (now ? 1 : 0))} of 3`;
 }
 
 $('#step-s1').addEventListener('click', () => { if (state.engine === 'ready' && !state.active.has('FX-S1')) toggleScenario('FX-S1'); });
@@ -553,7 +557,7 @@ function cancelSweep() {
 }
 
 function step(k) {
-  state.steps.add(k);
+  void k; // kept for call sites; the tour is derived from state (renderTour)
   renderTour();
 }
 
@@ -843,9 +847,11 @@ async function selectWhy(orderId, { focus = false, auto = false } = {}) {
   let why;
   try { why = await client.call('why', { orderId }); } catch (e) { return engineFailed(e); }
   if (seq !== state.whySeq || epoch !== state.epoch || !why) return;
+  why.totalRuns = await countRuns(why);
+  if (seq !== state.whySeq || epoch !== state.epoch) return;
   state.why = why;
   state.selected = orderId;
-  if (!auto && why.row.accessible) step('why');
+  if (!auto) { state.whyAskedFor = state.plan; renderTour(); }
   $$('.stub').forEach((b) => {
     b.classList.toggle('sel', b.dataset.order === orderId);
     if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(b.dataset.order === orderId));
@@ -857,6 +863,29 @@ async function selectWhy(orderId, { focus = false, auto = false } = {}) {
   if (focus) $('#why-title')?.focus({ preventScroll: true });
   if (state.whyCollapsed) setWhyCollapsed(false);
   if (stacked() && focus) $('#why').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+// The candidate query keeps the best 5 runs (LIMIT 5). For an honest "best of N" the
+// card counts every run that fits with a COUNT form of the same query and the same
+// parameters (read-only; QA m1). Fewer than 5 candidates means the list was complete.
+async function countRuns(why) {
+  const o = why.row;
+  if (o.status !== 'MOVED') return null;
+  const got = o.candidates?.length ?? 0;
+  if (got < 5) return { runs: got, query: false };
+  state.runCounts ??= new Map();
+  const key = `${state.epoch}:${o.order}`;
+  if (state.runCounts.has(key)) return state.runCounts.get(key);
+  const q = why.query ?? '';
+  const at = q.lastIndexOf('\nRETURN [s IN seats');
+  if (at < 0) return null;
+  try {
+    const { env } = await client.call('console', { query: `${q.slice(0, at)}\nRETURN count(*) AS runs`, params: why.params ?? {} });
+    const runs = env?.error ? null : env?.rows?.[0]?.runs;
+    const res = Number.isInteger(runs) && runs >= got ? { runs, query: true, ms: env.elapsed_ms } : null;
+    state.runCounts.set(key, res);
+    return res;
+  } catch { return null; }
 }
 
 function clearWhy() {
@@ -897,6 +926,17 @@ function whyOnMap() {
   } else map.callout(null);
 }
 
+function updateWhyCue() {
+  const card = $('#why');
+  const btn = $('.why-more', card);
+  if (!btn) return;
+  const hiddenBelow = card.scrollHeight - card.clientHeight - card.scrollTop > 24 && !card.classList.contains('collapsed') && !stacked();
+  btn.hidden = !hiddenBelow;
+  card.classList.toggle('has-more', hiddenBelow);
+}
+$('#why').addEventListener('scroll', updateWhyCue, { passive: true });
+window.addEventListener('resize', () => updateWhyCue());
+
 // Chevron that folds the Why card to its header row (S+ R1 item 4c).
 function whyToggle() {
   const collapsed = !!state.whyCollapsed;
@@ -936,25 +976,29 @@ function renderWhy({ animate = false } = {}) {
   }
   const o = why.row;
   const moved = o.status === 'MOVED';
-  const queries = 1 + (why.run ? 1 : 0) + (why.query ? 1 : 0) + (why.censusQuery ? 1 : 0);
+  const queries = 1 + (why.run ? 1 : 0) + (why.query ? 1 : 0) + (why.censusQuery ? 1 : 0) + (why.totalRuns?.query ? 1 : 0);
+  why.queriesRun = queries;
   const pill = moved
     ? h('span', { class: 'pill ok', text: o.upgraded ? `↑ Upgraded · ${TIER_NAME[o.newTier]}` : o.kept ? `✓ Together · ${o.kept} kept` : '✓ Together · same tier' })
     : h('span', { class: 'pill dec', text: '▲ Needs a person' });
   card.append(h('div', { class: 'why-h' },
     h('div', { class: 't' },
-      h('div', { class: 'label' }, 'Why this move', h('span', { class: 'q', text: `· answered by ${queries} Cypher queries` })),
-      h('h2', { id: 'why-title', tabindex: -1 }, h('bdi', { text: o.customer }), h('span', { class: 'meta' }, ` · ${o.order} · party of ${o.party}`, o.accessible ? [' · ', wheelchairMark()] : null))),
+      h('div', { class: 'label', text: 'Why this move' }),
+      h('h2', { id: 'why-title', tabindex: -1 }, h('bdi', { text: o.customer }), h('span', { class: 'meta' }, ' · ', h('span', { class: 'nowrap', text: o.order }), ' · ', h('span', { class: 'nowrap' }, `party of ${o.party}`, o.accessible ? [' · ', wheelchairMark()] : null)))),
     pill, whyToggle()));
   const hover = (node) => {
     if (!node) { map.ring(null); whyOnMap(); return; }
     if (node.label === 'Seat') map.ring(node.id);
     if (node.label === 'Section') map.outlineSections([node.id], 'focus');
   };
-  const model = whyGraphModel(why, { sectionTier });
+  const model = whyGraphModel(why, { sectionTier, totalRuns: why.totalRuns?.runs ?? null });
   card.append(renderWhyGraph(model, { title: `Graph path for order ${o.order}`, onHover: hover, animate: animate && !reducedMotion(), vertical: narrow.matches }));
   card.append(whySentence(why));
   if (!moved) card.append(tally(o));
   card.append(cypherChip(why));
+  // short screens: the card scrolls inside; say so, and jump to the end on click (QA m4)
+  card.append(h('button', { class: 'why-more', type: 'button', hidden: true, onclick: () => card.scrollTo({ top: card.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, 'More below ↓'));
+  requestAnimationFrame(updateWhyCue);
 }
 
 const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0] ?? '';
@@ -967,10 +1011,13 @@ function whySentence(why) {
   const p = h('p', { class: 'explain' });
   p.append(`The ${fxName} kills `, h('span', { class: 'k', text: shortRange(o.killedSeats) }), ` on ${firstName(o.customer)}'s ${o.party}-person order. `);
   if (o.status === 'MOVED') {
-    const c = o.candidates?.length ?? 0;
+    const total = why.totalRuns?.runs;
     const hops = o.sectionHops ?? 0;
-    p.append(`Relate ranked free runs of ${o.party}${o.accessible ? (o.party === 1 ? ' (accessible seat)' : ' (accessible + companion)') : ''} by section distance. Best of `,
-      h('b', { text: plural(c, 'candidate') }), ': ', h('span', { class: 'n', text: shortRange(o.newSeats) }),
+    const kind = `${o.party}${o.accessible ? (o.party === 1 ? ' (accessible seat)' : ' (accessible + companion)') : ''}`;
+    // R7 order: same tier first, then the smallest tier change, then fewest sections away
+    if (Number.isInteger(total)) p.append('Relate ranked ', h('b', { text: `${total === 1 ? 'the 1 free run' : `all ${n(total)} free runs`}` }), ` of ${kind} that fit: same tier first, then fewest sections away. Best: `);
+    else p.append(`Relate ranked the free runs of ${kind} that fit (it keeps the top 5): same tier first, then fewest sections away. Best: `);
+    p.append(h('span', { class: 'n', text: shortRange(o.newSeats) }),
       `, ${hops === 0 ? 'in the same section' : `${plural(hops, 'section')} away`}, `,
       ...(o.upgraded ? ['an upgrade to ', h('b', { text: TIER_NAME[o.newTier] }), '.'] : ['same ', h('b', { text: TIER_NAME[o.newTier] }), ' tier.']));
     if (o.kept) p.append(` ${n(o.kept)} of the party keep their seats; ${n(o.party - o.kept)} move next to them.`);
@@ -995,15 +1042,18 @@ function cypherChip(why) {
   const o = why.row;
   const q = why.query ?? '';
   const firstLine = q.split('\n').find((l) => l.trim() && !l.trim().startsWith('//')) ?? '';
-  const meta = o.status === 'MOVED' ? `${plural(o.candidates?.length ?? 0, 'candidate')} · ${ms(o.candidatesMs ?? 0)}` : `0 candidates · ${ms(o.candidatesMs ?? 0)}`;
-  const det = h('details', { class: 'cypher' },
+  const got = o.candidates?.length ?? 0, total = why.totalRuns?.runs;
+  const runs = o.status !== 'MOVED' ? '0 runs fit' : Number.isInteger(total) && total > got ? `top ${got} of ${n(total)} runs` : Number.isInteger(total) ? plural(total, 'run') : `top ${got} runs`;
+  const meta = `${plural(why.queriesRun ?? 1, 'query', 'queries')} · ${runs} · ${ms(o.candidatesMs ?? 0)}`;
+  const paramsJson = JSON.stringify(why.params ?? {});
+  const det = h('details', { class: 'cypher', ontoggle: () => requestAnimationFrame(updateWhyCue) },
     h('summary', { 'aria-label': `Cypher query: ${meta}. Show the query` },
       h('code', {}, highlight(firstLine)), h('span', { class: 'meta num', text: meta }), h('span', { class: 'btn sm', 'aria-hidden': 'true', text: 'Cypher' })),
     h('div', { class: 'body' },
       h('pre', { class: 'code q', tabindex: 0, 'aria-label': 'Cypher query' }, highlight(q)),
       h('pre', { class: 'code p', tabindex: 0, 'aria-label': 'Parameters' }, highlight(Object.entries(why.params ?? {}).map(([k, v]) => `$${k} = ${JSON.stringify(v)}`).join('\n'))),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn sm', onclick: () => navigator.clipboard?.writeText(q), text: 'Copy' }),
+        h('button', { class: 'btn sm copy', onclick: (e) => copyQuery(e.currentTarget, q, paramsJson), text: 'Copy' }),
         h('button', { class: 'btn sm', onclick: () => openInConsole(q, why.params), text: 'Open in console ↗' }))));
   return det;
 }
@@ -1042,10 +1092,25 @@ function tally(o) {
   return h('div', { class: 'census' }, h('h3', { class: 'label', text: `${plural(total, 'run')} of ${o.party} within reach, by the first rule they fail` }), stack, legend);
 }
 
+// Copy the query with its parameters as a trailing "// params: {...}" line (the console
+// reads that line when its Params box is empty), and say whether it worked (QA m10).
+function copyQuery(btn, query, paramsJson) {
+  const text = `${query.replace(/\s+$/, '')}\n// params: ${paramsJson}\n`;
+  const done = (ok) => {
+    btn.textContent = ok ? 'Copied ✓' : 'Copy failed';
+    announce(ok ? 'Query and parameters copied' : 'Copy failed: the browser did not allow clipboard access');
+    setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy'; }, 1600);
+  };
+  if (!navigator.clipboard?.writeText) return done(false);
+  navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
+}
+
 function openInConsole(query, params) {
   $('#cy').value = query;
   $('#params').value = JSON.stringify(params);
   location.hash = '#/console';
+  // keyboard users land on Run, not on <body> (QA m9a)
+  requestAnimationFrame(() => $('#run')?.focus());
 }
 
 // ---------- holds tab ----------
@@ -1069,7 +1134,7 @@ async function renderHolds() {
     const target = r.path[1];
     const go = () => frameHold(target, r.seat);
     ul.append(h('li', {}, h('div', { class: 'hold-row', role: 'button', tabindex: 0, 'aria-label': `Show ${r.seat} and the ${r.kind} hold coverage on the map`, onclick: go, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } } },
-      h('div', { class: 'h1' }, `${cap(r.kind)} hold covers sold seat `, h('span', { class: 'mono', text: seatRange([r.seat]) }), ` (order ${r.order})`),
+      h('div', { class: 'h1' }, `${cap(r.kind)} hold covers sold seat `, h('span', { class: 'mono', text: seatRange([r.seat]) }), ' (order ', h('span', { class: 'nowrap', text: r.order }), ')'),
       renderLane(c, { title: `Hold coverage ${r.hold}`, compact: true }))));
   }
   p.append(ul);
@@ -1262,7 +1327,11 @@ $('#exp-kill').addEventListener('click', exportKill);
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if ($('#export').open) { $('#export').open = false; return; }
-  if (state.selected && $('#why').contains(document.activeElement)) $(`.stub[data-order="${state.selected}"]`)?.focus();
+  if (state.selected && $('#why').contains(document.activeElement)) {
+    let row = $(`.stub[data-order="${state.selected}"]`);
+    if (row?.closest('li')?.hidden) { state.filter = 'all'; renderPanel(); row = $(`.stub[data-order="${state.selected}"]`); }
+    row?.focus();
+  }
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('resize', () => drawScale());

@@ -53,7 +53,9 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
     const err = $('#console-err');
     err.textContent = '';
     try {
-      const raw = $('#params').value.trim();
+      let raw = $('#params').value.trim();
+      // a query copied from a Why card carries its parameters as "// params: {...}" (QA m10)
+      if ((!raw || raw === '{}') && /^\/\/ params: \{/m.test(query)) { raw = exampleParams(query); $('#params').value = raw; }
       params = raw ? JSON.parse(raw) : {};
       if (typeof params !== 'object' || Array.isArray(params) || params === null) throw new Error('params must be a JSON object');
     } catch (e) {
