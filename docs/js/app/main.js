@@ -1,11 +1,12 @@
 // Reseat app shell: boot, workspace (scenarios -> impact -> plan -> why), holds, export.
 // All graph work happens in the engine worker; this file only draws.
+// Layout and visuals: UI-REVIEW-2 §4 "S+" (hero strip, persistent Why card, whole-venue map).
 
 import { EngineClient, EngineError, StoppedError } from '../engine/client.js';
 import { SeatMap } from './map.js';
 import { h, s, $, $$, clear, reducedMotion } from './dom.js';
-import { n, ms, secs, seatRange, plural, reasonText, TIER_NAME, highlight, noSuggestionText } from './format.js';
-import { renderLane, fromRelatePath } from './chain.js';
+import { n, ms, secs, seatRange, seatLabel, plural, reasonText, TIER_NAME, highlight, noSuggestionText } from './format.js';
+import { renderLane, fromRelatePath, whyGraphModel, renderWhyGraph } from './chain.js';
 import { initConsole } from './console.js';
 import { SweepClock } from './sweep.js';
 
@@ -14,6 +15,7 @@ const HOOKS = params.get('testhooks') === '1';
 
 const state = {
   engine: 'loading',
+  boot: { stage: 'wasm', frac: 0 },
   info: null,
   outline: null,
   fixtures: [],
@@ -24,12 +26,16 @@ const state = {
   states: null,
   why: null,
   selected: null,
+  filter: 'all',
   steps: new Set(),
   lastMs: null,
-  frameBox: null,
+  venue: null, // { seats, sold, held } before any change, for the idle hero
+  kpi: {}, // last shown KPI values (count-up starts from here)
   desired: null, // scenario switches as clicked, applied in order (m1)
   epoch: 0, // bumped on every scenario / custom-kill / plan change; stale plan results are dropped
+  whySeq: 0,
 };
+const stats = { calls: 0, times: [] };
 const clock = new SweepClock();
 let applyChain = Promise.resolve();
 
@@ -39,12 +45,15 @@ let client = null;
 // ---------- engine chip, progress, live region ----------
 function chip(kind, text) {
   $('#chip').dataset.state = kind;
-  $('#chip-text').textContent = text;
+  clear($('#chip-text')).textContent = text;
 }
 function readyChip() {
   const i = state.info;
   if (!i) return;
-  chip('ready', `Relate WASM ${i.version} · in this tab · ${n(i.nodes)} nodes · ${n(i.relationships)} relationships${state.lastMs !== null ? ` · ${state.lastMs < 1 ? '<1' : n(Math.round(state.lastMs))} ms` : ''}`);
+  $('#chip').dataset.state = 'ready';
+  const t = clear($('#chip-text'));
+  t.append(h('b', { text: `Relate WASM ${i.version}` }), ' running in this tab ', h('span', { class: 'rest', text: `· ${n(i.nodes)} nodes · ${n(i.relationships)} rels` }));
+  renderEngineCard();
 }
 function progress(frac) {
   $('#progress').style.width = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
@@ -55,7 +64,33 @@ function announce(text) {
   setTimeout(() => { el.textContent = text; }, 30);
 }
 function took(x) {
-  if (typeof x === 'number') { state.lastMs = x; readyChip(); }
+  if (typeof x !== 'number') return;
+  state.lastMs = x;
+  stats.times.push(x);
+  if (stats.times.length > 14) stats.times.shift();
+  renderEngineCard();
+}
+
+// ---------- graph engine card (rail) ----------
+function renderEngineCard() {
+  const card = $('#enginecard');
+  const ready = state.engine === 'ready';
+  card.classList.toggle('ready', ready);
+  $('#eng-live').textContent = ready ? 'LIVE' : state.engine === 'stopped' ? 'STOPPED' : 'LOADING';
+  if (state.info) {
+    $('#eng-nodes').textContent = n(state.info.nodes);
+    $('#eng-rels').textContent = n(state.info.relationships);
+  }
+  $('#eng-calls').textContent = n(stats.calls);
+  $('#eng-ms').textContent = state.lastMs === null ? '–' : state.lastMs < 1 ? '<1 ms' : ms(state.lastMs);
+  const spark = clear($('#spark'));
+  const max = Math.max(1, ...stats.times);
+  stats.times.forEach((t, i) => {
+    const bar = h('i', { class: i === stats.times.length - 1 ? 'hi' : null });
+    bar.style.height = `${Math.max(8, Math.round((t / max) * 100))}%`;
+    spark.append(bar);
+  });
+  spark.title = 'Recent engine timings (ms)';
 }
 
 // ---------- notices ----------
@@ -71,13 +106,19 @@ function notice(where, kind, text, action) {
 
 // ---------- boot ----------
 async function boot() {
+  renderHero();
+  renderWhy();
+  renderTour();
   try {
     const outline = await fetch('data/outline.json').then((r) => r.json());
     state.outline = outline;
-    $('#event').textContent = `${outline.venue.name.replace(/\s*\(fictional\)/, '')} · ${outline.event}`;
+    $('#event').textContent = outline.venue.name.replace(/\s*\(fictional\)/, '');
+    $('#event-meta').textContent = outline.event;
     map.drawOutline(outline);
     drawScale();
     renderSwitches();
+    renderMapTop();
+    renderTour();
   } catch { /* outline is cosmetic; the engine boot reports real errors */ }
 
   renderPanel(); // "Loading the venue into Relate…" while booting (m7)
@@ -93,17 +134,24 @@ async function boot() {
     onProgress: (p) => {
       if (p.stage === 'wasm') {
         const t = p.total || 1;
-        chip('loading', `Loading Relate (WASM) into this tab… ${(p.loaded / 1e6).toFixed(1)} / ${(t / 1e6).toFixed(1)} MB`);
+        state.boot = { stage: 'wasm', frac: p.loaded / t };
+        chip('loading', `Loading Relate (WASM) into this tab… ${Math.round(100 * (p.loaded / t))}%`);
         progress(0.8 * (p.loaded / t));
       } else if (p.stage === 'data') {
+        state.boot = { stage: 'data', frac: 0 };
         chip('loading', 'Fetching Corniche Arena data…');
         progress(0.82);
       } else if (p.stage === 'graph') {
+        state.boot = { stage: 'graph', frac: 0 };
         chip('loading', 'Loading Corniche Arena into Relate…');
         progress(0.9);
       }
+      renderHero();
     },
   });
+  // count every request to the engine for the engine card (console included)
+  const rawCall = client.call.bind(client);
+  client.call = (...a) => { stats.calls++; renderEngineCard(); return rawCall(...a); };
   const t0 = performance.now();
   try {
     state.info = await client.start();
@@ -113,9 +161,10 @@ async function boot() {
   progress(1);
   setTimeout(() => progress(0), 400);
   state.engine = 'ready';
-  state.lastMs = state.info.elapsed_ms;
+  state.bootMs = performance.now() - t0;
+  took(state.info.elapsed_ms);
   readyChip();
-  announce(`Relate loaded in ${secs(performance.now() - t0)}`);
+  announce(`Relate loaded in ${secs(state.bootMs)}`);
   const geo = await client.call('geometry');
   map.setGeometry(geo.seats);
   await refresh();
@@ -137,10 +186,13 @@ function bootFailed(e) {
   );
   $('#mapwrap').append(panel);
   renderPanel();
+  renderHero();
+  renderEngineCard();
 }
 
 // ---------- data refresh ----------
 async function refresh({ frame = false } = {}) {
+  const before = new Set((state.states ?? []).filter((x) => x.state === 'killed').map((x) => x.id));
   const [fixtures, states, impact] = await Promise.all([
     client.call('fixtures'), client.call('seatStates'), client.call('impact'),
   ]);
@@ -150,16 +202,33 @@ async function refresh({ frame = false } = {}) {
   took(impact.elapsed_ms);
   state.active = new Set(fixtures.filter((f) => f.active && f.kind !== 'custom').map((f) => f.id));
   if (!state.desired || sameSet([...state.active], state.desired)) state.desired = new Set(state.active);
+  if (!state.venue && !fixtures.some((f) => f.active)) {
+    state.venue = { seats: states.length, sold: states.filter((x) => x.state === 'sold').length, held: states.filter((x) => x.state === 'held').length };
+    $('#event-meta').textContent = `${state.outline?.event ?? ''} · ${n(state.venue.seats)} seats · ${n(state.venue.sold)} sold`;
+  }
   drawSeats();
   renderSwitches();
   renderPanel();
+  renderHero();
+  renderWhy();
+  renderTour();
+  renderMapTop();
   updateExport();
   updateMapLabel();
-  if (frame) frameScenario();
+  if (frame) {
+    // whole venue in view, never an auto-crop (S+ b); the new kills flash in seat order
+    map.fit();
+    drawScale();
+    map.flashKills(states.filter((x) => x.state === 'killed' && !before.has(x.id)).map((x) => x.id));
+  }
 }
 
 function killedSold() {
   return new Set((state.impact?.rows ?? []).flatMap((r) => r.killedSeats));
+}
+
+function suggestedSeats() {
+  return new Set((state.plan?.orders ?? []).flatMap((o) => o.suggestion?.seats ?? []));
 }
 
 function drawSeats(pending = new Set()) {
@@ -167,49 +236,255 @@ function drawSeats(pending = new Set()) {
   const unsold = new Set(state.states.filter((x) => x.state === 'killed' && !sold.has(x.id)).map((x) => x.id));
   const customSeats = state.states.filter((x) => x.state === 'killed').map((x) => x.id);
   map.drawFixtures(state.fixtures, customSeats.filter((id) => isCustomKill(id)));
-  map.setStates(state.states, { unsoldKilled: unsold, pending });
+  map.setStates(state.states, { unsoldKilled: unsold, pending, suggested: state.pendingRows ? new Set() : suggestedSeats() });
+  map.dimSections(affectedSections());
+}
+
+// Sections the change touches: killed seats, plus new and suggested seats once a plan exists.
+function affectedSections() {
+  const killed = (state.states ?? []).filter((x) => x.state === 'killed').map((x) => x.id);
+  if (!killed.length) return null;
+  const ids = [...killed, ...(state.plan?.orders ?? []).flatMap((o) => [...(o.newSeats ?? []), ...(o.suggestion?.seats ?? [])])];
+  return map.sectionsOf(ids);
 }
 
 function isCustomKill(id) {
   return state.customIds?.has(id) ?? false;
 }
 
-function frameScenario() {
-  // frame the sections the change touches, with a 5 m margin (UI-DESIGN §3.3)
-  const killed = state.states.filter((x) => x.state === 'killed').map((x) => x.id);
-  const secs = [...new Set(killed.map((id) => map.seats[map.index.get(id)]?.section).filter(Boolean))];
-  state.frameBox = killed.length ? map.sectionBox(secs) : null;
-  if (state.frameBox) map.frame(state.frameBox, 5); else map.fit();
-  drawScale();
+// ---------- hero strip (§3 p1, §4.5) ----------
+const activeFixtures = () => state.fixtures.filter((f) => f.active);
+const shortName = (f) => (f.kind === 'custom' ? 'Custom kill' : f.name.replace(/\s*\(.*\)$/, ''));
+const where = (f) => f.name.match(/\(([^)]+)\)/)?.[1] ?? '';
+
+function renderHero() {
+  const el = $('#hero');
+  const focusedPropose = document.activeElement?.id === 'propose';
+  clear(el);
+  const left = h('div', { class: 'hl' });
+  const kpis = h('div', { class: 'kpis num' });
+  const syn = h('p', { class: 'syn-m', text: 'Synthetic venue, people and orders. No real customer data.' });
+  el.append(left, kpis);
+
+  if (state.engine !== 'ready' || !state.impact) {
+    if (state.engine === 'stopped') {
+      left.append(h('div', { class: 'eyebrow' }, h('span', { class: 'tapechip idle', text: 'Engine stopped' })),
+        h('h1', { text: 'Relate is not running in this tab.' }),
+        h('p', { text: 'See the panel on the map for the cause and what to try next.' }), syn);
+      return;
+    }
+    const st = state.boot.stage;
+    const order = ['wasm', 'data', 'graph'];
+    const at = order.indexOf(st);
+    const stepCls = (k) => (order.indexOf(k) < at ? 'done' : order.indexOf(k) === at ? 'now' : null);
+    left.append(
+      h('div', { class: 'eyebrow' }, h('span', { class: 'tapechip idle', text: 'Loading' }), h('span', { class: 'label', text: 'Relate graph database · WebAssembly · this tab' })),
+      h('h1', {}, 'When the rig changes after on-sale, Reseat finds every sold seat it kills ', h('strong', { text: 'and reseats each party together.' })),
+      h('p', { text: 'Every answer is a Cypher query over a graph that runs here, in a Web Worker. No server, no account.' }),
+      h('ol', { class: 'steps-load', 'aria-label': 'Loading steps' },
+        h('li', { class: stepCls('wasm'), text: st === 'wasm' && state.boot.frac ? `Downloading Relate · ${Math.round(state.boot.frac * 100)}%` : 'Downloading Relate' }),
+        h('li', { class: stepCls('data'), text: 'Fetching the venue' }),
+        h('li', { class: stepCls('graph'), text: 'Building the graph' })),
+      syn);
+    return;
+  }
+
+  const imp = state.impact;
+  const fx = activeFixtures();
+  if (!fx.length) {
+    const v = state.venue;
+    left.append(
+      h('div', { class: 'eyebrow' }, h('span', { class: 'tapechip idle', text: 'Ready' }), h('span', { class: 'label', text: `${state.outline?.event ?? ''} · tickets on sale` })),
+      h('h1', {}, 'The rig changed after tickets went on sale. ', h('strong', { text: 'Pick a change to see who loses their seat.' })),
+      h('p', {}, `Relate ${state.info.version} loaded `, h('span', { class: 'mono', text: `${n(state.info.nodes)} nodes · ${n(state.info.relationships)} relationships` }), state.bootMs ? ` in this tab in ${secs(state.bootMs)}.` : ' in this tab.'),
+      syn);
+    if (v) kpis.append(kpi('seats', v.seats, 'seats in the venue'), kpi('sold', v.sold, 'sold'), kpi('held', v.held, 'held (sponsor, house)'));
+    return;
+  }
+
+  const scen = fx.map((f) => (f.kind === 'custom' ? 'Custom' : f.scenario));
+  left.append(h('div', { class: 'eyebrow' },
+    ...fx.map((f) => h('span', { class: 'tapechip' }, h('i', { 'aria-hidden': 'true' }), f.kind === 'custom' ? 'Custom kill' : `${f.scenario} · ${shortName(f)}`)),
+    fx.length === 1 && f0Where(fx[0]) ? h('span', { class: 'label', text: `${f0Where(fx[0])} · added after on-sale` }) : null));
+  const subject = fx.length === 1 ? (fx[0].kind === 'custom' ? 'The custom kill removes' : `The ${shortName(fx[0]).toLowerCase()} kills`) : `${scen.join(' + ')} kill`;
+  const soldPart = imp.killedSold === imp.killed ? `${plural(imp.killed, 'seat')}, all of them sold.` : `${plural(imp.killed, 'seat')}, ${n(imp.killedSold)} of them sold.`;
+  const h1 = h('h1', {}, `${subject} `, h('em', { text: soldPart }));
+  const plan = state.plan && !state.pendingRows ? state.plan : null;
+  if (imp.orders === 0) {
+    h1.append(h('br'), 'Nobody needs to move.');
+  } else if (plan) {
+    const sm = plan.summary;
+    h1.append(h('br'), h('strong', { text: `${n(sm.moved)} of ${plural(sm.affected, 'party', 'parties')}` }),
+      ` reseated together${sm.upgraded ? `, ${n(sm.upgraded)} upgraded` : ', same tier'}.`);
+  } else {
+    h1.append(h('br'), h('strong', { text: `${plural(imp.orders, 'order')} · ${plural(imp.people, 'person', 'people')}` }), ' need new seats.');
+  }
+  left.append(h1);
+  const proof = h('p', {}, 'One graph walk ', h('span', { class: 'mono', text: 'Fixture → Seat ← Ticket ← Order ← Customer' }));
+  if (plan) proof.append(', then the nearest free run per party · ', h('span', { class: 'mono num', text: ms(plan.ms) }));
+  else proof.append(' · ', h('span', { class: 'mono num', text: ms(imp.elapsed_ms ?? 0) }));
+  const row = h('div', { class: 'proofrow' }, proof);
+  left.append(row);
+  if (imp.orders > 0 && !state.plan) {
+    const btn = h('button', { class: 'btn primary', id: 'propose', onclick: propose, text: 'Propose reseats', title: 'Finds a free block for every party: together, same tier or better, accessible seats kept, holds never touched' });
+    if (state.planning) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(imp.orders, 'order')}…`; }
+    row.prepend(btn);
+    if (focusedPropose) queueMicrotask(() => $('#propose')?.focus({ preventScroll: true }));
+  }
+  left.append(syn);
+
+  kpis.append(kpi('orders', imp.orders, `orders · ${plural(imp.people, 'person', 'people')}`, 'kill'));
+  kpis.append(kpi('wc', imp.accessibleOrders, imp.accessibleOrders === 1 ? 'wheelchair party' : 'wheelchair parties', null, wheelchairMark()));
+  if (plan) {
+    const sm = plan.summary;
+    kpis.append(kpi('moved', sm.moved, sm.upgraded ? `together · ${n(sm.upgraded)} upgraded` : 'together, same tier', 'new', null, sm.affected));
+    kpis.append(kpi('dec', sm.needsDecision, sm.needsDecision === 1 ? 'needs a person' : 'need a person', 'dec'));
+  } else if (imp.orders > 0) {
+    kpis.append(kpi('moved', null, 'together (propose)', 'blank'), kpi('dec', null, 'need a person', 'blank'));
+  }
 }
 
-// ---------- left rail ----------
+const f0Where = (f) => (f.kind === 'custom' ? '' : where(f).replace(/^Sec /, 'Section '));
+
+// KPI tile; the number counts up from the last shown value (§4.4).
+function kpi(key, value, label, tone = null, mark = null, of = null) {
+  const b = h('b', {});
+  const num = h('span', {});
+  b.append(num);
+  if (mark) b.append(' ', mark);
+  if (of !== null) b.append(h('small', { text: `/${n(of)}` }));
+  const tile = h('div', { class: `kpi${tone ? ' ' + tone : ''}` }, b, h('span', { text: label }));
+  if (value === null) { num.textContent = '–'; delete state.kpi[key]; return tile; }
+  const from = state.kpi[key] ?? 0;
+  state.kpi[key] = value;
+  countUp(num, from, value);
+  if (of !== null) {
+    const bar = h('i', {});
+    tile.append(h('div', { class: 'bar', 'aria-hidden': 'true' }, bar));
+    requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = `${of ? Math.round((value / of) * 100) : 0}%`; }));
+  }
+  return tile;
+}
+
+function countUp(el, from, to) {
+  if (from === to || reducedMotion()) { el.textContent = n(to); return; }
+  const t0 = performance.now(), D = 400;
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / D);
+    const e = 1 - (1 - k) ** 3;
+    el.textContent = n(Math.round(from + (to - from) * e));
+    if (k < 1 && el.isConnected) requestAnimationFrame(tick);
+  };
+  el.textContent = n(from);
+  requestAnimationFrame(tick);
+}
+
+// ---------- map top bar: tier chips + spotlight ----------
+function renderMapTop() {
+  const top = clear($('#maptop'));
+  const secs2 = state.outline?.sections ?? [];
+  const byTier = new Map();
+  for (const x of secs2) { if (!byTier.has(x.tier)) byTier.set(x.tier, []); byTier.get(x.tier).push(x); }
+  for (const tier of ['PLAT', 'GOLD', 'SILVER']) {
+    const list = byTier.get(tier);
+    if (!list) continue;
+    const ids = list.map((x) => x.id);
+    const text = ids.every((id) => /^FL/.test(id)) ? 'floor' : compactIds(ids);
+    top.append(h('span', { class: 'tier' }, h('i', { class: tier, 'aria-hidden': 'true' }), `${TIER_NAME[tier]} · ${text}`));
+  }
+  const aff = affectedSections();
+  if (aff?.size) top.append(h('span', { class: 'tier spot' }, h('i', { 'aria-hidden': 'true' }), `Affected: ${[...aff].sort().map((x) => (/^\d/.test(x) ? `Sec ${x}` : x)).join(', ')}`));
+}
+
+// ['101','102','103','108'] -> '101–103, 108'
+function compactIds(ids) {
+  const nums = ids.map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < nums.length;) {
+    let j = i;
+    while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+    out.push(j > i ? `${nums[i]}–${nums[j]}` : `${nums[i]}`);
+    i = j + 1;
+  }
+  return out.join(', ');
+}
+
+// ---------- left rail: tour ----------
+function renderTour() {
+  const s1 = state.fixtures.find((f) => f.id === 'FX-S1') ?? state.outline?.fixtures?.find((f) => f.id === 'FX-S1');
+  if (s1) $('#step-s1-sub').textContent = `${shortName(s1)} · ${where(s1)}`;
+  if (state.plan && !state.pendingRows) {
+    const sm = state.plan.summary;
+    $('#step-propose-sub').textContent = `${n(sm.moved)} of ${plural(sm.affected, 'party', 'parties')} moved together`;
+  }
+  const ready = state.engine === 'ready';
+  const can = {
+    s1: ready && !state.active.has('FX-S1'),
+    propose: ready && !!state.impact?.orders && !state.plan && !state.planning,
+    why: ready && !!state.plan && !state.pendingRows,
+  };
+  const order = ['s1', 'propose', 'why'];
+  const now = order.find((k) => !state.steps.has(k));
+  for (const li of $$('#try li')) {
+    const k = li.dataset.step;
+    li.classList.toggle('done', state.steps.has(k));
+    li.classList.toggle('now', k === now);
+    const b = $('button', li);
+    if (can[k]) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+    if (k === now) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  }
+  $('#try-count').textContent = `${Math.min(3, state.steps.size + (now ? 1 : 0))} of 3`;
+}
+
+$('#step-s1').addEventListener('click', () => { if (state.engine === 'ready' && !state.active.has('FX-S1')) toggleScenario('FX-S1'); });
+$('#step-propose').addEventListener('click', () => { if (state.impact?.orders && !state.plan) propose(); });
+$('#step-why').addEventListener('click', () => {
+  if (!state.plan || state.pendingRows) return;
+  const o = state.plan.orders.find((x) => x.accessible) ?? state.plan.orders[0];
+  if (o) selectWhy(o.order, { focus: true });
+});
+
+// ---------- left rail: production change cards ----------
 function renderSwitches() {
   const ul = $('#switches');
   const focused = document.activeElement?.dataset?.fx;
   clear(ul);
   const list = state.fixtures.length ? state.fixtures.filter((f) => f.kind !== 'custom') : (state.outline?.fixtures ?? []);
   const want = state.desired ?? state.active;
+  const nothingOn = !want.size && !state.fixtures.some((f) => f.active);
   for (const f of list) {
     const on = want.has(f.id);
-    const where = f.name.match(/\(([^)]+)\)/)?.[1] ?? '';
-    const meta = f.seats !== undefined ? `${where} · ${plural(f.seats, 'seat')} · ${n(f.sold)} sold` : where;
     const btn = h('button', {
-      class: 'switch', role: 'switch', 'aria-checked': String(on), disabled: state.engine !== 'ready' ? true : null, 'data-fx': f.id,
+      class: `switch${nothingOn && f.id === 'FX-S1' && state.engine === 'ready' ? ' suggest' : ''}`, role: 'switch', 'aria-checked': String(on), disabled: state.engine !== 'ready' ? true : null, 'data-fx': f.id,
+      'aria-label': `${f.scenario} ${shortName(f)}, ${where(f)}${f.seats !== undefined ? `, kills ${plural(f.seats, 'seat')}, ${n(f.sold)} sold` : ''}`,
       onclick: () => toggleScenario(f.id),
     },
-      h('span', { class: 'knob', 'aria-hidden': 'true' }),
-      h('span', { class: 'title', text: `${f.scenario} ${f.name.replace(/\s*\(.*\)$/, '')}` }),
-      on ? h('span', { class: 'on', text: 'On' }) : h('span'),
-      h('span', { class: 'meta', text: meta }));
+      miniVenue(f),
+      h('span', { class: 'txt' },
+        h('span', { class: 'title', text: shortName(f) }),
+        h('span', { class: 'meta', text: `${f.scenario} · ${where(f)}` }),
+        f.seats !== undefined ? h('span', { class: 'hit num' }, on ? '✕ ' : '', `${plural(f.seats, 'seat')} · ${n(f.sold)} sold`) : null),
+      h('span', { class: 'tog', 'aria-hidden': 'true' }));
     ul.append(h('li', {}, btn));
     if (focused === f.id) btn.focus();
   }
-  for (const li of $$('#try li')) li.classList.toggle('done', state.steps.has(li.dataset.step));
   const custom = state.fixtures.find((f) => f.kind === 'custom' && f.active);
   const cs = $('#custom-status');
   cs.hidden = !custom;
   cs.textContent = custom ? `Custom kill on · ${plural(custom.seats, 'seat')} · ${n(custom.sold)} sold` : '';
+}
+
+// Tiny venue thumbnail with the fixture in tape yellow and the sections it touches tinted.
+function miniVenue(f) {
+  const o = state.outline;
+  const svg = s('svg', { class: 'mini', viewBox: '-37 -10 74 76', 'aria-hidden': 'true' });
+  if (!o) return svg;
+  svg.append(s('rect', { class: 'm-stage', x: o.stage.x, y: o.stage.y, width: o.stage.w, height: o.stage.h, rx: 1 }));
+  const fx = o.fixtures.find((x) => x.id === f.id) ?? f;
+  const hit = (sec) => fx.x !== undefined && fx.x < sec.x + sec.w && fx.x + fx.w > sec.x && fx.y < sec.y + sec.h && fx.y + fx.h > sec.y;
+  for (const sec of o.sections) svg.append(s('rect', { class: `m-sec${hit(sec) ? ' hit' : ''}`, x: sec.x, y: sec.y, width: sec.w, height: sec.h, rx: 1.2 }));
+  if (fx.x !== undefined) svg.append(s('rect', { class: 'm-fx', x: fx.x - 1.4, y: fx.y - 1.4, width: fx.w + 2.8, height: fx.h + 2.8, rx: 1 }));
+  return svg;
 }
 
 // Clicks update the wanted set at once and are applied to the engine in order,
@@ -220,7 +495,7 @@ function toggleScenario(id) {
   if (next.has(id)) next.delete(id); else next.add(id);
   state.desired = next;
   cancelSweep();
-  closeWhy(false);
+  clearWhy();
   state.plan = null;
   map.clearLeaders();
   renderSwitches();
@@ -253,7 +528,7 @@ function cancelSweep() {
 
 function step(k) {
   state.steps.add(k);
-  for (const li of $$('#try li')) li.classList.toggle('done', state.steps.has(li.dataset.step));
+  renderTour();
 }
 
 async function applyCustom() {
@@ -262,7 +537,7 @@ async function applyCustom() {
   err.textContent = '';
   try {
     cancelSweep();
-    closeWhy(false);
+    clearWhy();
     const r = await client.call('customKill', { text });
     if (!r.ok) { err.textContent = r.error; return; }
     state.customText = text;
@@ -278,7 +553,7 @@ async function clearCustom() {
   $('#kill-err').textContent = '';
   try {
     cancelSweep();
-    closeWhy(false);
+    clearWhy();
     await client.call('clearCustom');
     $('#kill-ids').value = '';
     state.customText = '';
@@ -299,96 +574,103 @@ function onSeatClick(id) {
   ta.value = ids.join(' ');
 }
 
-// ---------- right panel ----------
+// ---------- right column: plan list ----------
+const shortRange = (ids) => seatRange(ids).replace(/ · /g, ' ');
+
 function renderPanel() {
   const p = $('#panel-orders');
   const ae = document.activeElement;
   // keep keyboard focus in place across re-renders (mouse clicks don't move focus)
   const kb = ae && ae !== document.body && ae.matches(':focus-visible');
-  const focusOrder = kb && p.contains(ae) ? (ae.id === 'propose' ? '*first' : ae.dataset?.order ?? null) : null;
+  const focusOrder = kb && p.contains(ae) ? ae.dataset?.order ?? (ae.dataset?.filter ? `*filter:${ae.dataset.filter}` : null) : (kb && ae.id === 'propose' && state.plan ? '*first' : null);
   clear(p);
   queueMicrotask(() => {
     if (!focusOrder) return;
-    const el = focusOrder === '*first' ? $('.stub', p) : $(`.stub[data-order="${focusOrder}"]`, p);
+    let el;
+    if (focusOrder === '*first') el = $('.stub', p);
+    else if (focusOrder.startsWith('*filter:')) el = $(`.fchip[data-filter="${focusOrder.slice(8)}"]`, p);
+    else el = $(`.stub[data-order="${focusOrder}"]`, p);
     el?.focus({ preventScroll: true });
   });
+  $('#tab-orders').textContent = state.impact?.orders ? `Reseat plan · ${n(state.impact.orders)}` : 'Reseat plan';
   if (state.engine !== 'ready' || !state.impact) {
     p.append(h('div', { class: 'empty' }, h('p', { text: state.engine === 'stopped' ? 'The engine is not running.' : 'Loading the venue into Relate…' })));
     return;
   }
   const imp = state.impact;
-  const activeFx = state.fixtures.filter((f) => f.active);
+  const activeFx = activeFixtures();
   if (!activeFx.length) {
-    const seats = state.states.length;
-    const sold = state.states.filter((x) => x.state === 'sold').length;
-    const held = state.states.filter((x) => x.state === 'held').length;
+    const v = state.venue;
     p.append(h('div', { class: 'empty' },
-      h('p', { text: 'No production change is on. Switch one on to see which sold seats it kills.' }),
-      h('p', { text: '← Start with S1' }),
-      h('p', { class: 'num', text: `Venue: ${n(seats)} seats · ${n(sold)} sold · ${n(held)} held` })));
+      h('p', { text: 'No production change is on yet. Switch one on to see which sold seats it kills; the affected orders appear here.' }),
+      v ? h('p', { class: 'num', text: `Venue: ${n(v.seats)} seats · ${n(v.sold)} sold · ${n(v.held)} held` }) : null));
     return;
   }
-  const title = activeFx.map((f) => (f.kind === 'custom' ? 'Custom kill' : `${f.scenario} ${f.name.replace(/\s*\(.*\)$/, '')}`)).join(' + ').toUpperCase();
-  const sum = h('section', { class: 'summary' }, h('h2', { text: title }));
-  if (imp.orders === 0) {
-    sum.append(h('p', { class: 'headline', text: `${activeFx.map((f) => f.scenario).join(' + ')} kills ${plural(imp.killed, 'seat')}. None were sold, so nobody needs to move.` }));
-    p.append(sum);
-    return;
-  }
-  sum.append(
-    h('p', { class: 'headline num', text: `${plural(imp.orders, 'order')} · ${plural(imp.people, 'person', 'people')} · ${plural(imp.accessibleOrders, 'wheelchair party', 'wheelchair parties')}` }),
-    h('p', { class: 'sub num', text: `${plural(imp.killed, 'seat')} killed: ${n(imp.killedSold)} sold · ${n(imp.killedUnsold)} unsold` }),
-  );
-  const actions = h('div', { class: 'actions' });
-  if (state.plan) {
-    const sm = state.plan.summary;
-    sum.append(
-      h('p', { class: 'label', text: `Plan ${state.plan.rulesVersion} · ${ms(state.plan.ms)}` }),
-      h('p', { class: 'num', text: `${n(sm.movedSameTier)} moved together · ${n(sm.upgraded)} upgraded · ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}` }),
-    );
-    actions.append(
-      h('button', { class: 'btn', onclick: exportPlan, text: 'Export plan CSV' }),
-      h('button', { class: 'btn', onclick: exportKill, text: 'Kill sheet CSV' }),
-      h('button', { class: 'btn quiet', onclick: clearPlan, text: 'Clear plan' }),
-    );
-  } else {
-    actions.append(h('button', { class: 'btn primary', id: 'propose', onclick: propose, text: 'Propose reseats' }));
-  }
-  sum.append(actions);
+  const sum = h('section', { class: 'summary' });
   p.append(sum);
+  if (imp.orders === 0) {
+    sum.append(h('h2', { text: 'Nobody to move' }), h('p', { class: 'sub', text: `${activeFx.map((f) => (f.kind === 'custom' ? 'Custom kill' : f.scenario)).join(' + ')} kills ${plural(imp.killed, 'seat')}. None were sold, so nobody needs to move.` }));
+    return;
+  }
+  const plan = state.plan;
+  sum.append(h('h2', { text: plan ? 'Proposed moves' : 'Affected orders' }), h('span', { class: 'label', text: plural(imp.orders, 'order') }));
+  const planBy = new Map((plan?.orders ?? []).map((o) => [o.order, o]));
+  if (plan && !state.pendingRows) {
+    const counts = { all: imp.rows.length, moved: plan.orders.filter((o) => o.status === 'MOVED').length, decide: plan.orders.filter((o) => o.status !== 'MOVED').length };
+    const chips = h('div', { class: 'fchips', role: 'group', 'aria-label': 'Filter orders' });
+    for (const [k, label] of [['all', 'All'], ['moved', 'Together'], ['decide', 'Decide']]) {
+      if (k !== 'all' && !counts[k]) continue;
+      chips.append(h('button', { class: `fchip${k === 'decide' ? ' decide' : ''}`, 'data-filter': k, 'aria-pressed': String(state.filter === k), onclick: () => { state.filter = k; renderPanel(); } }, `${label} `, h('i', { text: n(counts[k]) })));
+    }
+    sum.append(chips);
+    const sm = plan.summary;
+    sum.append(h('p', { class: 'sub num' },
+      h('span', { text: `${n(sm.movedSameTier)} moved together · ${n(sm.upgraded)} upgraded · ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}` }),
+      h('button', { class: 'btn quiet sm', onclick: clearPlan, text: 'Clear plan' })));
+  } else if (!plan) {
+    sum.append(h('p', { class: 'sub num', text: `${plural(imp.killed, 'seat')} killed: ${n(imp.killedSold)} sold · ${n(imp.killedUnsold)} unsold. Propose reseats to find new seats.` }));
+  }
   const ul = h('ul', { class: 'orders', 'aria-label': 'Affected orders' });
-  const planBy = new Map((state.plan?.orders ?? []).map((o) => [o.order, o]));
-  for (const r of imp.rows) ul.append(h('li', {}, orderStub(r, planBy.get(r.order))));
+  for (const r of imp.rows) {
+    const o = planBy.get(r.order);
+    const show = !plan || state.pendingRows || state.filter === 'all' || (state.filter === 'moved' ? o?.status === 'MOVED' : o?.status !== 'MOVED');
+    ul.append(h('li', { hidden: show ? null : true }, orderStub(r, o)));
+  }
   p.append(ul);
 }
 
 function orderStub(r, o) {
-  const tags = h('span', { class: 'tags' });
-  if (r.accessible) tags.append(h('span', { class: 'tag' }, wheelchairMark(), ' Access'));
-  if (r.vip) tags.append(h('span', { class: 'tag', text: 'VIP' }));
-  const seatsLine = h('div', { class: 'seats-line' }, h('span', { class: 'k', text: `${seatRange(r.killedSeats)} killed` }));
-  const body = h('div', { class: 'body' },
-    h('div', { class: 'line1' }, h('span', { class: 'oid', text: r.order }), h('span', { class: 'cust', dir: 'auto', text: r.customer }), tags),
-    seatsLine);
+  const tags = [];
+  if (r.accessible) tags.push(h('span', { class: 'tag' }, wheelchairMark(), ' access'));
+  if (r.vip) tags.push(h('span', { class: 'tag', text: 'VIP' }));
+  const decide = o && o.status !== 'MOVED';
+  if (decide) tags.push(h('span', { class: 'tag decide', text: `▲ no ${TIER_NAME[o.oldTier] ?? ''} run of ${o.party}` }));
+  const mv = h('span', { class: 'mv' }, h('span', { class: `from${o ? ' struck' : ''}`, text: shortRange(r.killedSeats) }));
   if (o) {
-    if (o.status === 'MOVED') seatsLine.append(' → ', h('span', { class: 'n', text: seatRange(o.newSeats) }));
-    else seatsLine.append(' → no block', noSuggestionText(o) ? ` · ${noSuggestionText(o)}` : '');
-    const badge = o.status === 'MOVED'
-      ? h('span', { class: 'badge', text: o.upgraded ? `↑ Upgraded · ${TIER_NAME[o.newTier]}` : o.kept ? `■ Moved together · kept ${o.kept}` : '■ Moved together · same tier' })
-      : h('span', { class: 'badge decide', text: '▲ Needs decision' });
-    body.append(h('div', { class: `outcome${state.pendingRows?.has(r.order) ? ' pending' : ''}`, 'data-order': r.order }, badge, h('span', { class: 'why-link', text: 'Why ›' })));
+    const out = h('span', { class: `outcome${state.pendingRows?.has(r.order) ? ' pending' : ''}`, 'data-order': r.order }, h('span', { class: 'arrow', 'aria-hidden': 'true', text: '→' }));
+    if (o.status === 'MOVED') out.append(h('span', { class: 'badge', text: `${shortRange(o.newSeats)}${o.upgraded ? ` ↑${TIER_NAME[o.newTier]}` : ''}` }));
+    else if (o.suggestion) out.append(h('span', { class: 'badge decide', text: `${shortRange(o.suggestion.seats)} ?` }));
+    else out.append(h('span', { class: 'badge decide', text: noSuggestionText(o) ?? 'no block' }));
+    mv.append(out);
   }
   const btn = h('button', {
-    class: `stub${state.selected === r.order ? ' sel' : ''}`, 'data-order': r.order,
-    'aria-label': `${r.order}, ${r.customer}, party of ${r.party}${o ? `, ${o.status === 'MOVED' ? 'moved' : 'needs decision'}. Press Enter for why` : ''}`,
-    onclick: () => (o ? openWhy(r.order) : focusOrder(r.order)),
+    class: `stub${decide ? ' decide' : ''}${state.selected === r.order ? ' sel' : ''}`, 'data-order': r.order,
+    'aria-label': `${r.order}, ${r.customer}, party of ${r.party}${r.accessible ? ', wheelchair' : ''}${o ? `, ${o.status === 'MOVED' ? `moved to ${seatRange(o.newSeats)}` : 'needs a decision'}. Press Enter for why` : ''}`,
+    'aria-pressed': o ? String(state.selected === r.order) : null,
+    onclick: () => (o ? selectWhy(r.order, { focus: true }) : focusOrder(r.order)),
     onmouseenter: () => focusOrder(r.order, true), onmouseleave: () => unfocusOrder(),
     onfocus: () => focusOrder(r.order, true), onblur: () => unfocusOrder(),
   },
-    h('span', { class: 'left', 'aria-hidden': 'true' }, h('span', { class: 'party', text: String(r.party) }), h('span', { class: 'ppl', text: 'ppl' })),
-    body);
+    h('span', { class: `av c${avatarTone(r.order)}`, 'aria-hidden': 'true', text: initialsOf(r.customer) }),
+    h('span', { class: 'who' },
+      h('bdi', { class: 'cust', dir: 'auto', text: r.customer }),
+      h('span', { class: 'sub' }, h('span', { class: 'mono', text: r.order }), `· ${r.party} ppl`, tags)),
+    mv);
   return btn;
 }
+
+const initialsOf = (name) => String(name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? '').join('').toUpperCase();
+const avatarTone = (id) => [...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 6;
 
 function orderSeats(orderId) {
   const r = state.impact?.rows.find((x) => x.order === orderId);
@@ -396,14 +678,22 @@ function orderSeats(orderId) {
   return [...(r?.killedSeats ?? []), ...(o?.oldSeats ?? []), ...(o?.newSeats ?? []), ...(o?.suggestion?.seats ?? [])];
 }
 
+// hover / focus preview on the map; the selected order comes back on leave
 function focusOrder(orderId, hover = false) {
-  if (state.why) return;
   map.highlight(orderSeats(orderId));
   map.selectLeader(orderId);
-  if (!hover) state.selected = orderId;
+  if (!hover) {
+    state.selected = orderId;
+    $$('.stub').forEach((b) => b.classList.toggle('sel', b.dataset.order === orderId));
+  }
 }
 function unfocusOrder() {
-  if (state.why) return;
+  if (state.why) return whyOnMap();
+  if (state.selected && state.impact?.rows.some((r) => r.order === state.selected)) {
+    map.highlight(orderSeats(state.selected));
+    map.selectLeader(state.selected);
+    return;
+  }
   map.highlight(null);
   map.selectLeader(null);
 }
@@ -411,7 +701,7 @@ function unfocusOrder() {
 // ---------- plan + sweep ----------
 async function propose() {
   const btn = $('#propose');
-  if (state.planning) return;
+  if (state.planning || !state.impact?.orders) return;
   state.planning = true;
   // aria-disabled (not disabled) so keyboard focus stays on the button
   if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(state.impact.orders, 'order')}…`; }
@@ -421,21 +711,26 @@ async function propose() {
     const plan = await client.call('plan', {}, { timeoutMs: 120000 });
     if (epoch !== state.epoch) return; // the scenario changed while planning: drop this plan
     state.plan = plan;
+    state.filter = 'all';
     took(plan.ms);
     state.states = await client.call('seatStates');
     if (epoch !== state.epoch) return;
     step('propose');
     const finished = await sweep(plan);
     const sm = plan.summary;
-    if (finished) announce(`Plan ready: ${n(sm.moved)} moved, ${n(sm.upgraded)} upgraded, ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}`);
+    if (finished) {
+      announce(`Plan ready: ${n(sm.moved)} moved, ${n(sm.upgraded)} upgraded, ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}`);
+      autoSelectWhy(epoch);
+    }
   } catch (e) { engineFailed(e); } finally {
     state.planning = false;
     const b = $('#propose');
     if (b) { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-busy'); b.textContent = 'Propose reseats'; }
+    renderTour();
   }
 }
 
-// The one animation (UI-DESIGN §8): orders play in processing order.
+// Arcs draw on one party at a time, new seats pop (§4.4). Reduced motion: all at once.
 async function sweep(plan) {
   const moved = plan.orders.filter((o) => o.status === 'MOVED');
   const animate = !reducedMotion();
@@ -443,18 +738,17 @@ async function sweep(plan) {
   if (!animate) {
     state.pendingRows = null;
     drawSeats();
-    renderPanel();
-    for (const o of moved) addLeader(o, false);
-    updateExport(); updateMapLabel();
-    framePlan(plan);
+    renderAll();
+    for (const o of plan.orders) addLeader(o, false);
     return true;
   }
   const pending = new Set(moved.flatMap((o) => o.newSeats.filter((s2) => !o.oldSeats.includes(s2))));
   state.pendingRows = new Set(plan.orders.map((o) => o.order));
   drawSeats(pending);
   renderPanel();
+  renderHero();
   updateExport();
-  const STEP = 140, CAP = 1600, LINE = 220;
+  const STEP = 140, CAP = 1600, LINE = 300;
   const later = (fn, t) => clock.later(fn, t);
   const steps = plan.orders.slice(0, 10);
   const rest = plan.orders.slice(10);
@@ -462,41 +756,41 @@ async function sweep(plan) {
   const play = (o) => {
     state.pendingRows?.delete(o.order);
     $(`.outcome[data-order="${o.order}"]`)?.classList.remove('pending');
-    if (o.status === 'MOVED') {
-      addLeader(o, true);
-      later(() => map.reveal(o.newSeats.filter((x) => pending.has(x))), LINE);
-    }
+    addLeader(o, true);
+    if (o.status === 'MOVED') later(() => map.reveal(o.newSeats.filter((x) => pending.has(x)), true), LINE);
   };
   for (let i = 0; i < steps.length; i++) later(() => play(steps[i]), i * gap);
   if (rest.length) later(() => rest.forEach(play), steps.length * gap);
   // resolves false at once if the sweep is cancelled (scenario toggle, clear, custom kill…)
   if (!(await clock.wait(Math.min(CAP, (steps.length + 1) * gap + LINE)))) return false;
   state.pendingRows = null;
-  framePlan(plan);
-  updateMapLabel();
+  drawSeats(); // suggested seats get their amber dashed ring now
+  renderAll();
   return true;
 }
 
-// After a plan, show where people go too, not only the killed block (m3).
-function framePlan(plan) {
-  const ids = plan.orders.flatMap((o) => [...o.killedSeats, ...o.newSeats]);
-  const box = map.bbox(ids, 0);
-  if (!box) return;
-  const secs = [...new Set(ids.map((id) => map.seats[map.index.get(id)]?.section).filter(Boolean))];
-  state.frameBox = map.union(box, map.sectionBox(secs));
-  map.frame(state.frameBox, 3);
-  drawScale();
+function renderAll() {
+  renderPanel();
+  renderHero();
+  renderWhy();
+  renderTour();
+  renderMapTop();
+  updateExport();
+  updateMapLabel();
 }
 
 function addLeader(o, animate) {
-  const from = o.killedSeats;
-  const tag = o.upgraded ? `↑ ${TIER_NAME[o.newTier]}` : null;
-  map.addLeader(o.order, from, o.newSeats, { tag, animate });
+  if (o.status === 'MOVED') {
+    const tag = o.upgraded ? `↑ ${TIER_NAME[o.newTier]}` : null;
+    map.addLeader(o.order, o.killedSeats, o.newSeats, { tag, animate });
+  } else if (o.suggestion) {
+    map.addDecision(o.order, o.killedSeats, o.suggestion.seats, `▲ ${o.customer} · ${o.party} · ${TIER_NAME[o.suggestion.tier]} suggested`, { animate });
+  }
 }
 
 async function clearPlan() {
   cancelSweep();
-  closeWhy(false);
+  clearWhy();
   try {
     await client.call('clearPlan');
     state.plan = null;
@@ -505,163 +799,187 @@ async function clearPlan() {
   } catch (e) { engineFailed(e); }
 }
 
-// ---------- why drawer ----------
-async function openWhy(orderId) {
+// ---------- Why card (persistent, right column) ----------
+// Default selection once a plan exists: the wheelchair party, else the first moved order.
+function autoSelectWhy(epoch) {
+  if (epoch !== state.epoch || !state.plan) return;
+  const os = state.plan.orders;
+  const o = os.find((x) => x.accessible && x.status === 'MOVED') ?? os.find((x) => x.status === 'MOVED') ?? os[0];
+  if (o) selectWhy(o.order, { focus: false, auto: true });
+}
+
+async function selectWhy(orderId, { focus = false, auto = false } = {}) {
+  if (!state.plan || state.pendingRows) return focusOrder(orderId);
+  const seq = ++state.whySeq;
+  const epoch = state.epoch;
   let why;
   try { why = await client.call('why', { orderId }); } catch (e) { return engineFailed(e); }
-  if (!why) return;
+  if (seq !== state.whySeq || epoch !== state.epoch || !why) return;
   state.why = why;
   state.selected = orderId;
-  if (why.row.accessible) step('why');
-  $$('.stub').forEach((b) => b.classList.toggle('sel', b.dataset.order === orderId));
-  const o = why.row;
-  const d = $('#drawer');
-  clear(d);
-  // drawer height from the workspace height (M-1): roomy at 1440x900, still fits 1280x720
-  const ws = $('#view-workspace');
-  ws.style.setProperty('--drawer-h', `${Math.round(Math.min(460, ws.clientHeight * 0.6))}px`);
-  ws.classList.add('why-open');
-  d.hidden = false;
-  const close = h('button', { class: 'btn quiet', onclick: () => closeWhy(true), text: 'Esc · Close' });
-  const title = h('h2', { id: 'why-title', tabindex: -1 }, `Why: ${o.order} · `, h('bdi', { text: o.customer }), ` · party of ${o.party}`, o.accessible ? [' · ', wheelchairMark()] : null);
-  d.append(h('header', {}, title, close));
-  const lanes = h('div', { class: 'lanes' });
-  const hover = (node) => {
-    if (!node) { map.ring(null); return; }
-    if (node.label === 'Seat') map.ring(node.id);
-    if (node.label === 'Section') map.outlineSections([node.id], 'focus');
-  };
-  // lane 1: kill chain
-  if (why.killChain) {
-    const c = fromRelatePath(why.killChain);
-    c.nodes.forEach((x) => { if (x.label === 'Seat') x.tone = 'kill'; });
-    c.edges[0].tone = 'kill';
-    lanes.append(h('section', {}, h('h3', { class: 'label', text: '1 Who is affected' }), renderLane(c, { title: 'Kill chain', onHover: hover })));
-  }
-  // lane 2: new run, or rejection tally
-  if (o.status === 'MOVED') {
-    lanes.append(h('section', {},
-      h('h3', { class: 'label', text: o.party === 1 ? `2 Where they go (1 free ${o.accessible ? 'accessible ' : ''}seat)` : `2 Where they go (${o.party} free seats in a row${o.accessible ? ', accessible + companion' : ''})` }),
-      why.run ? renderLane(toneRun(fromRelatePath(why.run)), { title: 'New seat run', onHover: hover }) : null,
-      o.kept ? h('p', { class: 'muted', text: `${o.kept} of the party keep their seats; ${o.party - o.kept} move next to them.` }) : null));
-  } else {
-    lanes.append(tally(o, why, hover));
-  }
-  // lane 3: section hop path
-  const hopPath = why.hopPath;
-  if (hopPath) {
-    const nodes = hopPath.map((id, i) => ({ label: 'Section', id, title: id, sub: sectionTier(id), tone: i === hopPath.length - 1 ? 'new' : null }));
-    const edges = hopPath.slice(1).map(() => ({ type: 'ADJACENT_TO', forward: true, tone: 'new' }));
-    const hops = hopPath.length - 1;
-    const tierNote = o.status === 'MOVED' ? (o.upgraded ? `upgrade to ${TIER_NAME[o.newTier]}` : `same tier (${TIER_NAME[o.newTier]})`) : `suggestion only (${TIER_NAME[o.suggestion?.tier] ?? ''})`;
-    lanes.append(h('section', {}, h('h3', { class: 'label', text: '3 How far (sections away, shortest path in the section adjacency graph)' }),
-      renderLane({ nodes, edges }, { title: 'Sections away', onHover: hover }),
-      h('p', { class: 'muted', text: `${hops === 0 ? 'same section' : `${plural(hops, 'section')} away`} · ${tierNote}` })));
-  }
-  // cypher column
-  const cy = h('div', { class: 'cypher' },
-    h('h3', { class: 'label', text: 'Cypher' }),
-    h('pre', { class: 'code q', tabindex: 0, 'aria-label': 'Cypher query' }, highlight(why.query)),
-    h('pre', { class: 'code p', tabindex: 0, 'aria-label': 'Parameters' }, highlight(Object.entries(why.params).map(([k, v]) => `$${k} = ${JSON.stringify(v)}`).join('\n'))),
-    h('div', { class: 'actions' },
-      h('span', { class: 'muted num grow', text: `${plural(o.candidates?.length ?? 0, 'candidate')} · ${ms(o.candidatesMs ?? 0)}` }),
-      h('button', { class: 'btn', onclick: () => navigator.clipboard?.writeText(why.query), text: 'Copy' }),
-      h('button', { class: 'btn', onclick: () => openInConsole(why.query, why.params), text: 'Open in console' })));
-  d.append(h('div', { class: 'cols' }, lanes, cy));
-  fitDrawer(ws, d, lanes);
-  // map: dim others, frame home + target with the drawer open
-  const seats = orderSeats(orderId);
-  map.highlight(seats);
-  map.selectLeader(orderId, true);
-  map.outlineSections(hopPath?.slice(1, -1) ?? [], 'hop');
-  if (hopPath) map.outlineSections([hopPath.at(-1)], 'focus');
-  if (hopPath && hopPath.length > 1) map.hopBadge(hopPath.at(-1), hopPath.length - 1);
-  const rows = [...new Set(seats.map((x) => x.replace(/-\d+$/, '')))];
-  map.seatNumbers(rows);
-  const svgRect = $('#map').getBoundingClientRect();
-  const inset = Math.max(0, svgRect.bottom - d.getBoundingClientRect().top);
-  map.frame(map.union(map.bbox(seats, 0), map.sectionBox(hopPath ?? [])), 3, inset);
-  drawScale();
-  keepRowAboveDrawer(orderId, d);
-  if (stacked()) d.scrollIntoView({ block: 'end' });
-  title.focus({ preventScroll: true });
+  if (!auto && why.row.accessible) step('why');
+  $$('.stub').forEach((b) => {
+    b.classList.toggle('sel', b.dataset.order === orderId);
+    if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(b.dataset.order === orderId));
+  });
+  renderWhy({ animate: true });
+  whyOnMap();
+  if (!auto) announce(`Why ${orderId}: ${why.row.status === 'MOVED' ? `moved to ${seatRange(why.row.newSeats)}` : 'needs a decision'}`);
+  if (focus) $('#why-title')?.focus({ preventScroll: true });
+  if (stacked() && focus) $('#why').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
-// Wheelchair mark as text, not a colour emoji (UI-DESIGN §4: no emoji; QA m15).
-function wheelchairMark() {
-  return h('span', { class: 'wc', title: 'Wheelchair user' }, '\u267F\uFE0E', h('span', { class: 'sr-only', text: ' wheelchair' }));
-}
-
-const stacked = () => window.matchMedia('(max-width: 1023px)').matches;
-
-// Drawer height = what the lanes need (so all three lanes show at 1280x720),
-// capped so the map keeps some room; the Cypher box takes what is left (QA r2-m1, r2-m5).
-function fitDrawer(ws, d, lanes) {
-  if (stacked()) return;
-  const head = d.querySelector('header').offsetHeight;
-  const sideBySide = getComputedStyle(d.querySelector('.cols')).gridTemplateColumns.split(' ').length > 1;
-  const need = head + lanes.scrollHeight + 2 + (sideBySide ? 0 : 220);
-  const h = Math.round(Math.max(300, Math.min(need, ws.clientHeight * (sideBySide ? 0.66 : 0.72))));
-  ws.style.setProperty('--drawer-h', `${h}px`);
-}
-
-// Scroll the right panel (never the page) so the selected row sits above the drawer.
-function keepRowAboveDrawer(orderId, d) {
-  const row = $(`.stub[data-order="${orderId}"]`);
-  const panel = $('#panel-orders');
-  if (!row || stacked() || panel.hidden) return;
-  const r = row.getBoundingClientRect(), p = panel.getBoundingClientRect(), top = d.getBoundingClientRect().top;
-  if (r.bottom > top - 8) panel.scrollTop += r.bottom - top + 12;
-  else if (r.top < p.top) panel.scrollTop -= p.top - r.top + 12;
-}
-
-function toneRun(c) {
-  c.nodes.forEach((x) => { x.tone = 'new'; });
-  c.edges.forEach((e) => { e.tone = 'new'; });
-  return c;
-}
-
-function sectionTier(id) {
-  return state.outline?.sections.find((x) => x.id === id)?.tier ?? '';
-}
-
-function tally(o, why, hover) {
-  const c = o.census ?? {};
-  const rows = [['taken', 'taken (sold)'], ['hold', 'held'], ['killed', 'killed'], ['tier', 'lower tier'], ['accessibility', 'no accessible seat']].filter(([k]) => c[k]);
-  const max = Math.max(1, ...rows.map(([k]) => c[k]));
-  const t = h('div', { class: 'tally num', role: 'list' });
-  for (const [k, label] of rows) {
-    t.append(h('span', { role: 'listitem', text: label }), h('span', {}, h('div', { class: `bar${k === 'tier' ? ' tier' : ''}`, 'data-w': c[k] })), h('span', { class: 'count', text: n(c[k]) }));
-  }
-  // bar widths via CSSOM (CSP: no inline style attributes)
-  queueMicrotask(() => $$('.tally .bar', t).forEach((b) => { b.style.width = `${Math.max(2, (Number(b.dataset.w) / max) * 100)}%`; }));
-  const sug = o.suggestion;
-  void hover;
-  return h('section', {},
-    h('h3', { class: 'label', text: `2 Why no block (runs of ${o.party} adjacent seats within reach, by the first rule they fail)` }),
-    h('p', {}, `${reasonText(o)} `, h('span', { class: 'mono', text: `(${o.reason})` })),
-    t,
-    sug ? h('p', {}, `Best lower-tier option: `, h('span', { class: 'mono', text: seatRange(sug.seats) }), ` (${TIER_NAME[sug.tier]}), shown on the map. A person decides.`) : h('p', { text: `${noSuggestionText(o) ?? 'No lower-tier option either'}. A person decides.` }));
-}
-
-function closeWhy(restoreFocus) {
+function clearWhy() {
+  state.whySeq++;
   if (!state.why) return;
-  const orderId = state.why.row.order;
   state.why = null;
-  const d = $('#drawer');
-  d.hidden = true;
-  clear(d);
-  $('#view-workspace').classList.toggle('why-open', false);
   map.highlight(null);
   map.ring(null);
   map.outlineSections([], 'hop');
   map.outlineSections([], 'focus');
   map.seatNumbers([]);
   map.hopBadge(null);
+  map.callout(null);
   map.selectLeader(null);
-  if (state.frameBox) map.frame(state.frameBox, 5); else map.fit();
-  drawScale();
-  if (restoreFocus) $(`.stub[data-order="${orderId}"]`)?.focus();
+  renderWhy();
+}
+
+// Map state for the selected order: its seats lit, the rest dimmed, hop sections outlined, a callout.
+function whyOnMap() {
+  const why = state.why;
+  if (!why) return;
+  const o = why.row;
+  const seats = orderSeats(o.order);
+  map.highlight(seats);
+  map.selectLeader(o.order, false);
+  const hopPath = why.hopPath;
+  map.outlineSections(hopPath?.slice(1, -1) ?? [], 'hop');
+  map.outlineSections(hopPath && hopPath.length > 1 ? [hopPath.at(-1)] : [], 'focus');
+  if (hopPath && hopPath.length > 1) map.hopBadge(hopPath.at(-1), hopPath.length - 1); else map.hopBadge(null);
+  map.seatNumbers([...new Set(seats.map((x) => x.replace(/-\d+$/, '')))]);
+  if (o.status === 'MOVED') {
+    const hops = o.sectionHops ?? 0;
+    map.callout(o.newSeats, `${o.customer} · ${o.party}${o.accessible ? ' · ♿' : ''}`, `${shortRange(o.newSeats)} · ${hops === 0 ? 'same section' : plural(hops, 'section')} · ${TIER_NAME[o.newTier]}`);
+  } else map.callout(null);
+}
+
+function renderWhy({ animate = false } = {}) {
+  const card = $('#why');
+  clear(card);
+  const why = state.why;
+  if (!why) {
+    const imp = state.impact;
+    const fx = activeFixtures();
+    let lead;
+    if (state.engine !== 'ready' || !imp) lead = 'Once Relate is loaded, pick a production change. This card then shows the graph path behind each move.';
+    else if (!fx.length) lead = 'Switch on a production change. Every answer here is a path in the graph, read straight from Relate.';
+    else if (!imp.orders) lead = 'No sold seat is killed, so there is no move to explain.';
+    else if (state.pendingRows || state.planning) lead = 'Planning… each party is placed in turn.';
+    else lead = `${plural(imp.orders, 'order')} ${imp.orders === 1 ? 'is' : 'are'} hit. Propose reseats and this card follows the graph path behind each move: who is hit, where they go, and the Cypher that found it.`;
+    card.append(
+      h('div', { class: 'why-h' }, h('div', { class: 't' },
+        h('div', { class: 'label', text: 'Why this move' }),
+        h('h2', { id: 'why-title', tabindex: -1, text: 'How Reseat answers' }))),
+      h('div', { class: 'howto' }, h('p', { text: lead }),
+        h('pre', { class: 'code', 'aria-label': 'The kill chain pattern' }, highlight('MATCH (:Fixture)-[:KILLS]->(:Seat)<-[:FOR]-(:Ticket)\n      <-[:HAS]-(:Order)<-[:PLACED]-(:Customer)'))));
+    return;
+  }
+  const o = why.row;
+  const moved = o.status === 'MOVED';
+  const queries = 1 + (why.run ? 1 : 0) + (why.query ? 1 : 0) + (why.censusQuery ? 1 : 0);
+  const pill = moved
+    ? h('span', { class: 'pill ok', text: o.upgraded ? `↑ Upgraded · ${TIER_NAME[o.newTier]}` : o.kept ? `✓ Together · ${o.kept} kept` : '✓ Together · same tier' })
+    : h('span', { class: 'pill dec', text: '▲ Needs a person' });
+  card.append(h('div', { class: 'why-h' },
+    h('div', { class: 't' },
+      h('div', { class: 'label' }, 'Why this move', h('span', { class: 'q', text: `· answered by ${queries} Cypher queries` })),
+      h('h2', { id: 'why-title', tabindex: -1 }, h('bdi', { text: o.customer }), h('span', { class: 'meta' }, ` · ${o.order} · party of ${o.party}`, o.accessible ? [' · ', wheelchairMark()] : null))),
+    pill));
+  const hover = (node) => {
+    if (!node) { map.ring(null); whyOnMap(); return; }
+    if (node.label === 'Seat') map.ring(node.id);
+    if (node.label === 'Section') map.outlineSections([node.id], 'focus');
+  };
+  const model = whyGraphModel(why, { sectionTier });
+  card.append(renderWhyGraph(model, { title: `Graph path for order ${o.order}`, onHover: hover, animate: animate && !reducedMotion() }));
+  card.append(whySentence(why));
+  if (!moved) card.append(tally(o));
+  card.append(cypherChip(why));
+}
+
+const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0] ?? '';
+
+// One plain-English sentence, generated from the plan row (never hand-written per order).
+function whySentence(why) {
+  const o = why.row;
+  const fxNode = why.killChain?.find((x) => x.kind === 'node' && x.labels?.[0] === 'Fixture');
+  const fxName = fxNode?.properties?.kind === 'custom' ? 'custom kill' : (fxNode?.properties?.name ?? 'change').replace(/\s*\(.*\)$/, '').toLowerCase();
+  const p = h('p', { class: 'explain' });
+  p.append(`The ${fxName} kills `, h('span', { class: 'k', text: shortRange(o.killedSeats) }), ` on ${firstName(o.customer)}'s ${o.party}-person order. `);
+  if (o.status === 'MOVED') {
+    const c = o.candidates?.length ?? 0;
+    const hops = o.sectionHops ?? 0;
+    p.append(`Relate ranked free runs of ${o.party}${o.accessible ? (o.party === 1 ? ' (accessible seat)' : ' (accessible + companion)') : ''} by section distance. Best of `,
+      h('b', { text: plural(c, 'candidate') }), ': ', h('span', { class: 'n', text: shortRange(o.newSeats) }),
+      `, ${hops === 0 ? 'in the same section' : `${plural(hops, 'section')} away`}, `,
+      ...(o.upgraded ? ['an upgrade to ', h('b', { text: TIER_NAME[o.newTier] }), '.'] : ['same ', h('b', { text: TIER_NAME[o.newTier] }), ' tier.']));
+    if (o.kept) p.append(` ${n(o.kept)} of the party keep their seats; ${n(o.party - o.kept)} move next to them.`);
+  } else {
+    const c = o.census ?? {};
+    const total = Object.values(c).reduce((a, b) => a + b, 0);
+    const parts = [['taken', 'taken'], ['hold', 'held'], ['killed', 'killed'], ['accessibility', 'without the accessible seat they need']].filter(([k]) => c[k]).map(([k, w]) => `${n(c[k])} ${w}`);
+    p.append(`${reasonText(o)} `);
+    if (total) p.append(`Relate counted ${plural(total, 'run')} of ${o.party} within reach: ${parts.join(', ')}${c.tier ? `, and the ${n(c.tier)} free ${c.tier === 1 ? 'one is' : 'ones are'} in a lower tier` : ''}. `);
+    if (o.suggestion) {
+      const sh = o.suggestion.sectionHops ?? 0;
+      p.append('The best lower-tier option is ', h('span', { class: 'd', text: shortRange(o.suggestion.seats) }), ` (${TIER_NAME[o.suggestion.tier]}, ${sh === 0 ? 'same section' : `${plural(sh, 'section')} away`}). `, h('b', { text: 'A person decides.' }));
+    } else p.append(`${noSuggestionText(o) ?? 'No lower-tier option either'}. `, h('b', { text: 'A person decides.' }));
+  }
+  return p;
+}
+
+// Cypher behind a chip: one line + timing; expands to the full query and its parameters.
+function cypherChip(why) {
+  const o = why.row;
+  const q = why.query ?? '';
+  const firstLine = q.split('\n').find((l) => l.trim() && !l.trim().startsWith('//')) ?? '';
+  const meta = o.status === 'MOVED' ? `${plural(o.candidates?.length ?? 0, 'candidate')} · ${ms(o.candidatesMs ?? 0)}` : `0 candidates · ${ms(o.candidatesMs ?? 0)}`;
+  const det = h('details', { class: 'cypher' },
+    h('summary', { 'aria-label': `Cypher query: ${meta}. Show the query` },
+      h('code', {}, highlight(firstLine)), h('span', { class: 'meta num', text: meta }), h('span', { class: 'btn sm', 'aria-hidden': 'true', text: 'Cypher' })),
+    h('div', { class: 'body' },
+      h('pre', { class: 'code q', tabindex: 0, 'aria-label': 'Cypher query' }, highlight(q)),
+      h('pre', { class: 'code p', tabindex: 0, 'aria-label': 'Parameters' }, highlight(Object.entries(why.params ?? {}).map(([k, v]) => `$${k} = ${JSON.stringify(v)}`).join('\n'))),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn sm', onclick: () => navigator.clipboard?.writeText(q), text: 'Copy' }),
+        h('button', { class: 'btn sm', onclick: () => openInConsole(q, why.params), text: 'Open in console ↗' }))));
+  return det;
+}
+
+// Wheelchair mark as text, not a colour emoji (UI-DESIGN §4: no emoji; QA m15).
+function wheelchairMark() {
+  return h('span', { class: 'wc', title: 'Wheelchair user' }, '♿︎', h('span', { class: 'sr-only', text: ' wheelchair' }));
+}
+
+const stacked = () => window.matchMedia('(max-width: 1023px)').matches;
+
+function sectionTier(id) {
+  return state.outline?.sections.find((x) => x.id === id)?.tier ?? '';
+}
+
+function tally(o) {
+  const c = o.census ?? {};
+  const rows = [['taken', 'taken (sold)'], ['hold', 'held'], ['killed', 'killed'], ['tier', 'lower tier'], ['accessibility', 'no accessible seat']].filter(([k]) => c[k]);
+  if (!rows.length) return null;
+  const max = Math.max(1, ...rows.map(([k]) => c[k]));
+  const t = h('div', { class: 'tally num', role: 'list' });
+  for (const [k, label] of rows) {
+    const bar = h('div', { class: `bar${k === 'tier' ? ' tier' : ''}` });
+    // bar widths via CSSOM (CSP: no inline style attributes)
+    bar.style.width = `${Math.max(2, (c[k] / max) * 100)}%`;
+    t.append(h('span', { role: 'listitem', text: label }), h('span', { 'aria-hidden': 'true' }, bar), h('span', { class: 'count', text: n(c[k]) }));
+  }
+  return h('div', { class: 'tally-wrap' }, h('h3', { class: 'label', text: `Runs of ${o.party} within reach, by the first rule they fail` }), t);
 }
 
 function openInConsole(query, params) {
@@ -682,7 +1000,7 @@ async function renderHolds() {
   p.append(h('section', { class: 'summary' },
     h('h2', { text: 'Hold pre-flight' }),
     h('p', { class: 'headline num', text: pf.soldUnderHold.length ? `${plural(pf.soldUnderHold.length, 'sold seat')} under an exclusive hold` : 'No sold seat sits under an active exclusive hold.' }),
-    h('p', { class: 'sub', text: 'A hold can cover a section, a row or one seat. The graph walks the coverage down to the seat.' })));
+    h('p', { class: 'sub muted', text: 'A hold can cover a section, a row or one seat. The graph walks the coverage down to the seat.' })));
   const ul = h('ul', { class: 'holds-list' });
   for (const r of pf.soldUnderHold) {
     // hold -> ... -> seat only (the ticket and order are named in the title), compact so it fits the panel (m2)
@@ -701,18 +1019,12 @@ async function renderHolds() {
   }
 }
 
+// Whole venue stays in view (S+ b): light up the seat and outline what the hold covers.
 function frameHold(target, seat) {
-  const secs = state.outline.sections.map((x) => x.id);
-  let box;
-  if (secs.includes(target)) box = map.sectionBox([target]);
-  else {
-    const ids = map.seats.filter((x) => x.row === target || x.id === target).map((x) => x.id);
-    box = map.bbox(ids.length ? ids : [seat], 0.5);
-  }
+  const secs2 = state.outline.sections.map((x) => x.id);
   map.highlight([seat]);
   map.ring(seat);
-  map.frame(box, 4);
-  drawScale();
+  map.outlineSections(secs2.includes(target) ? [target] : [map.seats[map.index.get(seat)]?.section].filter(Boolean), 'focus');
 }
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -721,6 +1033,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 function updateExport() {
   $('#exp-plan').disabled = !state.plan;
   $('#exp-kill').disabled = !(state.impact && state.impact.killed > 0);
+  $('#export').classList.toggle('ready', !!state.plan && !state.pendingRows);
 }
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -753,7 +1066,7 @@ function drawScale() {
     clear(svg);
     svg.setAttribute('width', String(Math.ceil(px) + 2));
     svg.append(
-      s('path', { d: `M1,4 V12 H${px + 1} V4 M${px / 2 + 1},8 V12`, fill: 'none', stroke: 'var(--ink-2)', 'stroke-width': 1.2 }));
+      s('path', { d: `M1,4 V12 H${px + 1} V4 M${px / 2 + 1},8 V12`, fill: 'none', stroke: 'var(--ink-3)', 'stroke-width': 1.2 }));
     $('#scale-text').textContent = `0 – ${metres} m`;
   });
 }
@@ -777,6 +1090,8 @@ function engineFailed(e) {
     $('#map').classList.add('greyed');
     notice('#ws-notice', 'error', 'The engine stopped. Your scenario is kept.', { label: 'Restart engine', run: restartEngine });
     renderSwitches();
+    renderEngineCard();
+    renderTour();
     return;
   }
   if (e instanceof StoppedError) {
@@ -785,6 +1100,7 @@ function engineFailed(e) {
       state.engine = 'restarting';
       chip('loading', 'Restarting Relate…');
       renderSwitches();
+      renderEngineCard();
       notice('#ws-notice', 'info', `${e.message}. Restarting the engine and reloading the data…`);
     }
     return;
@@ -814,7 +1130,7 @@ async function afterRestart() {
   state.plan = null;
   holdsLoaded = false;
   map.clearLeaders();
-  closeWhy(false);
+  clearWhy();
   await client.call('setScenarios', { ids: [...(state.desired ?? state.active)] });
   if (state.customText) await client.call('customKill', { text: state.customText });
   state.info = await client.call('info');
@@ -834,7 +1150,7 @@ async function afterReset(info) {
   state.plan = null;
   holdsLoaded = false;
   map.clearLeaders();
-  closeWhy(false);
+  clearWhy();
   readyChip();
   await refresh({ frame: true });
 }
@@ -859,11 +1175,12 @@ function selectTab(which) {
   $('#panel-orders').hidden = !orders;
   $('#panel-holds').hidden = orders;
   if (!orders) renderHolds();
+  else unfocusOrder();
 }
 
 $('#tab-orders').addEventListener('click', () => selectTab('orders'));
 $('#tab-holds').addEventListener('click', () => selectTab('holds'));
-$('.tabs[role="tablist"]').addEventListener('keydown', (e) => {
+$('.plan .tabs[role="tablist"]').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     const next = $('#tab-orders').getAttribute('aria-selected') === 'true' ? 'holds' : 'orders';
     selectTab(next);
@@ -877,7 +1194,12 @@ $('#zoom-out').addEventListener('click', () => { map.zoomBy(-1); drawScale(); })
 $('#zoom-fit').addEventListener('click', () => { map.fit(); drawScale(); });
 $('#exp-plan').addEventListener('click', exportPlan);
 $('#exp-kill').addEventListener('click', exportKill);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.why) closeWhy(true); });
+// Esc in the Why card returns focus to the selected order row (the card itself stays: it is persistent)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if ($('#export').open) { $('#export').open = false; return; }
+  if (state.selected && $('#why').contains(document.activeElement)) $(`.stub[data-order="${state.selected}"]`)?.focus();
+});
 window.addEventListener('hashchange', route);
 window.addEventListener('resize', () => drawScale());
 route();

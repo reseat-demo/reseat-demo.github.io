@@ -1,10 +1,12 @@
-// Seat map drawn to scale (UI-DESIGN §5.1-5.4). The SVG viewBox is in metres,
-// origin at stage centre front. All ~6,000 seats render once; state changes
-// only patch the class of seats whose state changed.
+// Seat map drawn to scale (UI-DESIGN §5.1-5.4, restyled per UI-REVIEW-2 §4.3).
+// The SVG viewBox is in metres, origin at stage centre front. All ~6,000 seats
+// render once, grouped by section (tier tint, section dimming); state changes
+// only patch the class of seats whose state changed. The whole venue stays in
+// view: nothing auto-crops (S+ b); zoom is the user's choice.
 
 import { s, clear, reducedMotion } from './dom.js';
 
-const R = 0.2; // seat glyph radius, m
+const R = 0.21; // seat glyph radius, m (seats are 0.5 m apart)
 const ZOOMS = [1, 2.5, 6];
 
 export class SeatMap {
@@ -32,10 +34,13 @@ export class SeatMap {
       s('pattern', { id: 'hatch-hold', width: 0.16, height: 0.16, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
         s('rect', { width: 0.16, height: 0.16, fill: 'var(--surface)' }),
         s('line', { x1: 0, y1: 0, x2: 0, y2: 0.16, stroke: 'var(--hold)', 'stroke-width': 0.07 })),
-      s('pattern', { id: 'hatch-ink', width: 0.5, height: 0.5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
-        s('line', { x1: 0, y1: 0, x2: 0, y2: 0.5, stroke: 'var(--ink)', 'stroke-width': 0.05, opacity: 0.55 })),
-      s('marker', { id: 'arrow-new', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto', markerUnits: 'strokeWidth' },
+      s('pattern', { id: 'hatch-tape', width: 0.6, height: 0.6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
+        s('rect', { width: 0.6, height: 0.6, fill: 'rgba(245,197,66,.08)' }),
+        s('line', { x1: 0, y1: 0, x2: 0, y2: 0.6, stroke: 'rgba(245,197,66,.6)', 'stroke-width': 0.12 })),
+      s('marker', { id: 'arrow-new', viewBox: '0 0 10 10', refX: 7, refY: 5, markerWidth: 3.4, markerHeight: 3.4, orient: 'auto', markerUnits: 'strokeWidth' },
         s('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--new)' })),
+      s('marker', { id: 'arrow-dec', viewBox: '0 0 10 10', refX: 7, refY: 5, markerWidth: 3.6, markerHeight: 3.6, orient: 'auto', markerUnits: 'strokeWidth' },
+        s('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--decision)' })),
     );
     svg.append(defs);
     this.gGrid = s('rect', { class: 'grid-bg', x: -60, y: -20, width: 120, height: 100 });
@@ -43,12 +48,16 @@ export class SeatMap {
     this.gFixtures = s('g', { class: 'fixtures' });
     this.gSeats = s('g', { class: 'seats' });
     this.gKills = s('path', { class: 'kill-x', d: '' });
+    this.gKillsUnsold = s('path', { class: 'kill-x unsold', d: '' });
     this.gPips = s('g', { class: 'pips' });
+    this.gFx = s('g', { class: 'flash' });
+    this.gPop = s('g', { class: 'pop' });
     this.gRings = s('g', { class: 'rings' });
     this.gLabels = s('g', { class: 'labels' });
     this.gLeaders = s('g', { class: 'leaders' });
     this.gBadges = s('g', { class: 'badges' });
-    svg.append(this.gGrid, this.gSections, this.gFixtures, this.gSeats, this.gKills, this.gPips, this.gRings, this.gLabels, this.gLeaders, this.gBadges);
+    this.gCallout = s('g', { class: 'callout' });
+    svg.append(this.gGrid, this.gSections, this.gFixtures, this.gSeats, this.gKills, this.gKillsUnsold, this.gPips, this.gFx, this.gPop, this.gRings, this.gLabels, this.gLeaders, this.gBadges, this.gCallout);
     svg.addEventListener('click', (e) => {
       const id = e.target?.dataset?.id;
       if (id && this.onSeatClick) this.onSeatClick(id);
@@ -60,20 +69,21 @@ export class SeatMap {
     this.outline = outline;
     clear(this.gSections);
     const st = outline.stage;
-    const stage = s('g', { class: 'stage' }, s('rect', { x: st.x, y: st.y, width: st.w, height: st.h }),
+    const stage = s('g', { class: 'stage' }, s('rect', { x: st.x, y: st.y, width: st.w, height: st.h, rx: 0.7 }),
       s('text', { x: st.x + st.w / 2, y: st.y + st.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', text: 'STAGE' }));
     this.gSections.append(stage);
     this.secEls = new Map();
+    this.secLabels = new Map();
     for (const sec of outline.sections) {
-      const r = s('rect', { class: 'sec-hull', x: sec.x, y: sec.y, width: sec.w, height: sec.h, 'data-sec': sec.id });
+      // pathLength=1 lets the CSS draw the outline in while the engine loads
+      const r = s('rect', { class: `sec-hull ${sec.tier}`, x: sec.x - 0.25, y: sec.y - 0.25, width: sec.w + 0.5, height: sec.h + 0.5, rx: 0.6, pathLength: 1, 'data-sec': sec.id });
       this.secEls.set(sec.id, r);
-      let lx, ly, anchor = 'start';
-      if (sec.labelSide === 'top') { lx = sec.x; ly = sec.y - 0.5; }
-      else if (sec.labelSide === 'left') { lx = sec.x; ly = sec.y - 0.5; }
-      else { lx = sec.x + sec.w; ly = sec.y - 0.5; anchor = 'end'; }
       const tierName = { PLAT: 'Platinum', GOLD: 'Gold', SILVER: 'Silver' }[sec.tier] ?? sec.tier;
-      this.gSections.append(r, s('text', { class: 'sec-label', x: lx, y: ly, 'text-anchor': anchor, text: `${sec.id} · ${tierName}` }));
+      const label = s('text', { class: 'sec-label', x: sec.x + sec.w / 2, y: sec.y - 0.75, 'text-anchor': 'middle' }, `${sec.id} `, s('tspan', { class: 't', text: `· ${tierName}` }));
+      this.secLabels.set(sec.id, label);
+      this.gSections.append(r, label);
     }
+    this.svg.classList.add('drawing');
     const xs = outline.sections.flatMap((x) => [x.x, x.x + x.w]).concat([st.x, st.x + st.w]);
     const ys = outline.sections.flatMap((x) => [x.y, x.y + x.h]).concat([st.y, st.y + st.h]);
     this.bounds = { x: Math.min(...xs) - 2, y: Math.min(...ys) - 2.5, w: Math.max(...xs) - Math.min(...xs) + 4, h: Math.max(...ys) - Math.min(...ys) + 4.5 };
@@ -88,10 +98,10 @@ export class SeatMap {
       if (!box) box = this.bbox(killedSeatIds.filter(Boolean), 0.4); // custom: hull of its seats
       if (!box) continue;
       const label = f.kind === 'custom' ? 'CUSTOM KILL' : `${f.name.replace(/\s*\(.*\)$/, '').toUpperCase()} · ${f.scenario}`;
-      const tw = label.length * 0.33 + 0.6;
+      const tw = Math.max(box.w, label.length * 0.34 + 0.6);
       this.gFixtures.append(s('g', { class: 'fixture' },
-        s('rect', { class: 'fp', x: box.x, y: box.y, width: box.w, height: box.h }),
-        s('rect', { class: 'tape', x: box.x, y: box.y + box.h + 0.15, width: tw, height: 0.75 }),
+        s('rect', { class: 'fp', x: box.x, y: box.y, width: box.w, height: box.h, rx: 0.2 }),
+        s('rect', { class: 'tape', x: box.x, y: box.y + box.h + 0.15, width: tw, height: 0.75, rx: 0.12 }),
         s('text', { x: box.x + 0.3, y: box.y + box.h + 0.53, text: label })));
     }
   }
@@ -101,12 +111,21 @@ export class SeatMap {
     this.index = new Map(seats.map((x, i) => [x.id, i]));
     clear(this.gSeats);
     clear(this.gLabels);
-    const frag = document.createDocumentFragment();
+    this.svg.classList.remove('drawing');
+    // one group per section: the tier class tints sold seats, .dimmed fades unaffected sections
+    this.secGroups = new Map();
+    const tierOf = new Map((this.outline?.sections ?? []).map((x) => [x.id, x.tier]));
+    const groupFor = (sec, tier) => {
+      if (!this.secGroups.has(sec)) this.secGroups.set(sec, s('g', { class: tier ?? tierOf.get(sec) ?? '', 'data-sec': sec }));
+      return this.secGroups.get(sec);
+    };
     this.els = seats.map((x) => {
       const c = s('circle', { cx: x.x, cy: x.y, r: R, class: 's-free', 'data-id': x.id });
-      frag.append(c);
+      groupFor(x.section, x.tier).append(c);
       return c;
     });
+    const frag = document.createDocumentFragment();
+    for (const g of this.secGroups.values()) frag.append(g);
     this.gSeats.append(frag);
     this.state = seats.map(() => 'free');
     // row letters at both aisle ends (LOD 2.5x)
@@ -135,9 +154,9 @@ export class SeatMap {
   }
 
   // states: [{id, state}] sorted by id. unsoldKilled: Set of killed seat ids that were unsold.
-  setStates(states, { unsoldKilled = new Set(), pending = new Set() } = {}) {
+  setStates(states, { unsoldKilled = new Set(), pending = new Set(), suggested = new Set() } = {}) {
     this.unsoldKilled = unsoldKilled;
-    let d = '';
+    let d = '', du = '';
     clear(this.gPips);
     const pipFrag = document.createDocumentFragment();
     for (let i = 0; i < states.length; i++) {
@@ -147,18 +166,23 @@ export class SeatMap {
       let cls = `s-${st}`;
       if (st === 'killed' && unsoldKilled.has(id)) cls += ' unsold';
       if (st === 'proposed' && pending.has(id)) cls = 's-pending';
+      if (suggested.has(id) && st !== 'killed') cls = 's-sug';
       if (this.hi?.has(id)) cls += ' hi';
       if (el.getAttribute('class') !== cls) el.setAttribute('class', cls);
       this.state[i] = st;
       const g = this.seats[i];
-      if (st === 'killed') d += `M${g.x - 0.2},${g.y - 0.2}L${g.x + 0.2},${g.y + 0.2}M${g.x + 0.2},${g.y - 0.2}L${g.x - 0.2},${g.y + 0.2}`;
+      if (st === 'killed') {
+        const k = 0.12, x = `M${g.x - k},${g.y - k}L${g.x + k},${g.y + k}M${g.x + k},${g.y - k}L${g.x - k},${g.y + k}`;
+        if (unsoldKilled.has(id)) du += x; else d += x;
+      }
       if (st === 'proposed' && !pending.has(id)) pipFrag.append(s('circle', { cx: g.x, cy: g.y, r: 0.07, 'data-pip': id }));
     }
     this.gKills.setAttribute('d', d);
+    this.gKillsUnsold.setAttribute('d', du);
     this.gPips.append(pipFrag);
   }
 
-  reveal(ids) {
+  reveal(ids, animate = false) {
     for (const id of ids) {
       const i = this.index.get(id);
       if (i === undefined) continue;
@@ -166,7 +190,43 @@ export class SeatMap {
       el.setAttribute('class', `s-proposed${this.hi?.has(id) ? ' hi' : ''}`);
       const g = this.seats[i];
       this.gPips.append(s('circle', { cx: g.x, cy: g.y, r: 0.07 }));
+      if (animate && !reducedMotion()) {
+        // new seat pops (0.6 -> 1) with one ring pulse (§4.4)
+        el.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.6,1)' });
+        const ring = s('circle', { cx: g.x, cy: g.y, r: 0.45 });
+        this.gPop.append(ring);
+        const a = ring.animate?.([{ transform: 'scale(.6)', opacity: 1 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 500, easing: 'ease-out' });
+        if (a) a.onfinish = () => ring.remove(); else ring.remove();
+      }
     }
+  }
+
+  // Killed seats flash vermilion in seat order (25 ms stagger, §4.4).
+  flashKills(ids) {
+    clear(this.gFx);
+    if (reducedMotion() || !ids?.length) return;
+    const sorted = [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, 400);
+    const step = Math.min(25, 900 / sorted.length);
+    sorted.forEach((id, k) => {
+      const g = this.seats[this.index.get(id)];
+      if (!g) return;
+      const c = s('circle', { cx: g.x, cy: g.y, r: 0.42 });
+      c.style.opacity = '0';
+      this.gFx.append(c);
+      const a = c.animate?.([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.95, transform: 'scale(1.1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 420, delay: k * step, easing: 'ease-out' });
+      if (a) a.onfinish = () => c.remove(); else c.remove();
+    });
+  }
+
+  // Fade every section that the change does not touch (null = all at full strength).
+  dimSections(affected) {
+    for (const [id, g] of this.secGroups ?? []) g.classList.toggle('dimmed', !!affected && !affected.has(id));
+    for (const [id, t] of this.secLabels ?? []) t.classList.toggle('hot', !!affected && affected.has(id));
+  }
+
+  // Seats -> their section ids.
+  sectionsOf(ids) {
+    return new Set((ids ?? []).map((id) => this.seats[this.index.get(id)]?.section).filter(Boolean));
   }
 
   // Highlight a set of seats and dim the rest (null clears).
@@ -188,7 +248,7 @@ export class SeatMap {
     const i = this.index.get(id);
     if (i === undefined) return;
     const g = this.seats[i];
-    this.gRings.append(s('circle', { class: 'ring', cx: g.x, cy: g.y, r: 0.45 }));
+    this.gRings.append(s('circle', { class: 'ring', cx: g.x, cy: g.y, r: 0.7 }));
   }
 
   outlineSections(ids, cls = 'focus') {
@@ -208,10 +268,44 @@ export class SeatMap {
   clearLeaders() {
     clear(this.gLeaders);
     clear(this.gBadges);
+    clear(this.gCallout);
+    clear(this.gPop);
     this.leaders = new Map();
   }
 
-  addLeader(order, fromIds, toIds, { tag = null, animate = false } = {}) {
+  // Selected party: a small label next to its new (or suggested) seats.
+  callout(toIds, line1, line2) {
+    clear(this.gCallout);
+    const b = toIds?.length ? this.centroid(toIds) : null;
+    if (!b || !line1) return;
+    const w = Math.max(line1.length * 0.56, (line2 ?? '').length * 0.46) + 1;
+    const h = line2 ? 2.6 : 1.6;
+    // above the seats, kept inside the venue box
+    let x = b.x - w / 2, y = b.y - h - 1.4;
+    if (this.bounds) {
+      x = Math.max(this.bounds.x + 0.3, Math.min(x, this.bounds.x + this.bounds.w - w - 0.3));
+      if (y < this.bounds.y + 0.3) y = b.y + 1.2;
+    }
+    this.gCallout.append(
+      s('line', { x1: b.x, y1: b.y, x2: Math.max(x + 0.4, Math.min(b.x, x + w - 0.4)), y2: y < b.y ? y + h : y }),
+      s('rect', { x, y, width: w, height: h, rx: 0.3 }),
+      s('text', { class: 't1', x: x + 0.5, y: y + 1.12, text: line1 }),
+      line2 ? s('text', { class: 't2', x: x + 0.5, y: y + 2.18, text: line2 }) : null);
+  }
+
+  // Needs-decision party: amber dashed arc to the suggested lower-tier run, with a solid label.
+  addDecision(order, fromIds, toIds, label, { animate = false } = {}) {
+    const p = this.addLeader(order, fromIds, toIds, { animate, cls: 'dec', bend: -0.22 });
+    const b = this.centroid(toIds);
+    if (!p || !b || !label) return p;
+    const w = label.length * 0.5 + 1;
+    let x = b.x - w / 2;
+    if (this.bounds) x = Math.max(this.bounds.x + 0.3, Math.min(x, this.bounds.x + this.bounds.w - w - 0.3));
+    this.gLeaders.append(s('g', { class: 'dec-label', 'data-order': order }, s('rect', { x, y: b.y + 0.9, width: w, height: 1.6, rx: 0.4 }), s('text', { x: x + w / 2, y: b.y + 1.72, text: label })));
+    return p;
+  }
+
+  addLeader(order, fromIds, toIds, { tag = null, animate = false, cls = '', bend = null } = {}) {
     const a = this.centroid(fromIds), b = this.centroid(toIds);
     if (!a || !b) return null;
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -220,9 +314,10 @@ export class SeatMap {
     let nx = -dy / len, ny = dx / len;
     // bow toward the stage (smaller y, toward x = 0)
     if (nx * (0 - mx) + ny * (0 - my) < 0) { nx = -nx; ny = -ny; }
-    const k = 0.2 * len;
+    // short in-section hops get a rounder arc so they read as a move, not a tick
+    const k = (bend ?? (len < 8 ? 0.45 : 0.2)) * len;
     const cx = mx + nx * k, cy = my + ny * k;
-    const p = s('path', { class: 'leader', d: `M${a.x},${a.y} Q${cx},${cy} ${b.x},${b.y}`, 'marker-end': 'url(#arrow-new)', 'data-order': order });
+    const p = s('path', { class: `leader${cls ? ' ' + cls : ''}`, d: `M${a.x},${a.y} Q${cx},${cy} ${b.x},${b.y}`, 'marker-end': cls === 'dec' ? 'url(#arrow-dec)' : 'url(#arrow-new)', 'data-order': order });
     this.gLeaders.append(p);
     if (tag) this.gLeaders.append(s('text', { class: 'leader-tag', x: b.x + 0.6, y: b.y - 0.6, text: tag }));
     this.leaders ??= new Map();
@@ -234,9 +329,9 @@ export class SeatMap {
       p.style.strokeDasharray = `${L} ${L}`;
       p.style.strokeDashoffset = `${L}`;
       p.getBoundingClientRect();
-      p.style.transition = 'stroke-dashoffset 220ms ease-out';
+      p.style.transition = 'stroke-dashoffset 300ms ease-out';
       p.style.strokeDashoffset = '0';
-      setTimeout(() => { p.style.strokeDasharray = ''; p.style.strokeDashoffset = ''; p.style.transition = ''; }, 260);
+      setTimeout(() => { p.style.strokeDasharray = ''; p.style.strokeDashoffset = ''; p.style.transition = ''; }, 340);
     }
     this.gLeaders.classList.toggle('many', this.leaders.size > 10);
     return p;
@@ -244,6 +339,9 @@ export class SeatMap {
 
   selectLeader(order, only = false) {
     for (const [o, p] of this.leaders ?? []) p.classList.toggle('sel', o === order);
+    // the selected arc is drawn last so it sits on top
+    const sel = this.leaders?.get(order);
+    if (sel) this.gLeaders.append(sel);
     this.gLeaders.classList.toggle('only', !!(only && order));
   }
 

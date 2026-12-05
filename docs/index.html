@@ -4,21 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0B0B0D">
 <title>Reseat · Corniche Arena (synthetic demo)</title>
 <meta name="description" content="When a production change kills sold seats, find every affected order and propose reseats. Runs Relate (graph database) in your browser.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/inter/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 <script type="module" src="js/app/main.js"></script>
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <span class="brand">Reseat</span>
-    <span class="event" id="event">Corniche Arena</span>
+    <a class="brand" href="#/" aria-label="Reseat, planner">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="0.5" y="0.5" width="27" height="27" rx="8" class="mk-bg"/><circle cx="9" cy="17" r="3.2" class="mk-kill"/><path d="M7.4 15.4l3.2 3.2M10.6 15.4l-3.2 3.2" class="mk-x"/><circle cx="19.5" cy="10.5" r="3.2" class="mk-new"/><circle cx="19.5" cy="10.5" r="1.1" class="mk-core"/><path d="M10.5 12.8C11.5 8.5 13.8 8.6 15.6 9.6" class="mk-arc"/><path d="M14.2 7.9l1.7 1.8-2.2.9" class="mk-arc"/></svg>
+      <b>Reseat</b>
+    </a>
+    <span class="vsep" aria-hidden="true"></span>
+    <div class="event"><b id="event">Corniche Arena</b><span id="event-meta" class="num">Sat 19 Dec 2026</span></div>
+    <span class="hbadge syn">Synthetic data · no real customers</span>
+    <nav class="viewtabs" aria-label="View"><a href="#/" id="nav-ws" aria-current="page">Planner</a><a href="#/console" id="nav-console">Graph console</a></nav>
     <span class="chip num" id="chip" data-state="loading" role="status"><span class="dot" aria-hidden="true"></span><span id="chip-text">Loading Relate (WASM) into this tab…</span></span>
-    <nav class="viewtabs" aria-label="View"><a href="#/" id="nav-ws" aria-current="page">Workspace</a><a href="#/console" id="nav-console">Console</a></nav>
     <details class="export" id="export">
-      <summary class="btn" aria-label="Export">Export ▾</summary>
+      <summary class="btn" aria-label="Export">Export <span class="kbd" aria-hidden="true">CSV</span></summary>
       <div class="menu">
         <button class="btn" id="exp-plan" disabled title="Propose reseats first">Export plan CSV</button>
         <button class="btn" id="exp-kill" disabled title="Switch on a production change first">Kill sheet CSV</button>
@@ -26,64 +34,81 @@
     </details>
   </header>
   <div class="progress" aria-hidden="true"><div id="progress"></div></div>
-  <div class="banner">Synthetic venue, people and orders. No real customer data.<span class="narrow-note">Best on a desktop screen.</span></div>
 
   <main class="workspace" id="view-workspace">
-    <aside class="rail" aria-label="Production changes">
-      <section>
-        <h2 class="label" id="pc-h">Production changes</h2>
-        <ul class="switches" id="switches" aria-labelledby="pc-h"></ul>
-      </section>
-      <details class="killbox" id="killbox">
-        <summary>+ Kill seats by id</summary>
-        <label for="kill-ids" class="sr-only">Seat ids to kill</label>
-        <textarea id="kill-ids" spellcheck="false" placeholder="104-A-1 104-A-2 …&#10;or click seats on the map" aria-describedby="kill-err"></textarea>
-        <div class="row"><button class="btn" id="kill-apply">Apply</button><button class="btn quiet" id="kill-clear">Clear custom kill</button></div>
-        <div class="field-error" id="kill-err" role="alert"></div>
-      </details>
-      <p class="muted" id="custom-status" hidden></p>
-      <section class="try" aria-labelledby="try-h">
-        <h2 class="label" id="try-h">Try this</h2>
+    <aside class="rail" aria-label="Tour, production changes and engine">
+      <section class="tour try" aria-labelledby="try-h">
+        <h2 id="try-h"><span>60-second tour</span><span class="muted num" id="try-count"></span></h2>
         <ol id="try">
-          <li data-step="s1">Switch on S1</li>
-          <li data-step="propose">Propose reseats</li>
-          <li data-step="why">Why on the wheelchair party</li>
+          <li data-step="s1"><button class="step" type="button" id="step-s1"><span class="sdot" aria-hidden="true">1</span><span class="stxt">Switch on a production change<small id="step-s1-sub">Camera platform · Sec 104</small></span></button></li>
+          <li data-step="propose"><button class="step" type="button" id="step-propose"><span class="sdot" aria-hidden="true">2</span><span class="stxt">Propose reseats<small id="step-propose-sub">Every party moved together, if it fits</small></span></button></li>
+          <li data-step="why"><button class="step" type="button" id="step-why"><span class="sdot" aria-hidden="true">3</span><span class="stxt">Ask why<small>Follow the graph path for the wheelchair party</small></span></button></li>
         </ol>
       </section>
+      <section class="changes">
+        <h2 class="label" id="pc-h">Production changes <span class="aside">after on-sale</span></h2>
+        <ul class="switches" id="switches" aria-labelledby="pc-h"></ul>
+        <details class="killbox" id="killbox">
+          <summary>+ Kill seats by id, or click seats on the map</summary>
+          <label for="kill-ids" class="sr-only">Seat ids to kill</label>
+          <textarea id="kill-ids" spellcheck="false" placeholder="104-A-1 104-A-2 …&#10;or click seats on the map" aria-describedby="kill-err"></textarea>
+          <div class="row"><button class="btn" id="kill-apply">Apply</button><button class="btn quiet" id="kill-clear">Clear custom kill</button></div>
+          <div class="field-error" id="kill-err" role="alert"></div>
+        </details>
+        <p class="muted" id="custom-status" hidden></p>
+      </section>
+      <section class="enginecard" id="enginecard" aria-labelledby="eng-h">
+        <div class="ec-top"><span class="pulse" aria-hidden="true"></span><h2 id="eng-h">Graph engine</h2><span class="live" id="eng-live">LOADING</span></div>
+        <dl class="stats num">
+          <div><dt>nodes</dt><dd id="eng-nodes">–</dd></div>
+          <div><dt>relationships</dt><dd id="eng-rels">–</dd></div>
+          <div><dt>engine calls this session</dt><dd id="eng-calls">0</dd></div>
+          <div><dt>last query</dt><dd id="eng-ms">–</dd></div>
+        </dl>
+        <div class="spark" id="spark" aria-hidden="true"></div>
+        <p>Relate WebAssembly in a Web Worker. No server, no account. Nothing leaves this tab.</p>
+      </section>
     </aside>
 
-    <section class="mapcol" aria-label="Seat map">
-      <div id="ws-notice"></div>
-      <div class="mapwrap" id="mapwrap">
-        <svg class="map" id="map" role="img" aria-label="Seat map of Corniche Arena" data-zoom="1"></svg>
-      </div>
-      <div class="mapbar">
-        <div class="legend" aria-label="Legend">
-          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".6" fill="var(--surface)" stroke="var(--seat-free)" stroke-width=".2"/></svg>free</span>
-          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".7" fill="var(--seat-sold)"/></svg>sold</span>
-          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".7" fill="var(--seat-sold)"/><path d="M-.7,-.7L.7,.7M.7,-.7L-.7,.7" stroke="var(--kill)" stroke-width=".3"/></svg>killed</span>
-          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><defs><pattern id="lg-h" width=".4" height=".4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2=".4" stroke="var(--hold)" stroke-width=".18"/></pattern></defs><circle r=".6" fill="url(#lg-h)" stroke="var(--hold)" stroke-width=".2"/></svg>held</span>
-          <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".7" fill="var(--new)"/><circle r=".25" fill="var(--new-ink)"/></svg>new seat</span>
-        </div>
-        <div class="scalebar" aria-hidden="true"><svg id="scalebar" width="120" height="14"></svg><span id="scale-text">0 – 10 m</span></div>
-        <div class="zoom">
-          <button class="btn icon" id="zoom-out" aria-label="Zoom out">−</button>
-          <button class="btn icon" id="zoom-in" aria-label="Zoom in">+</button>
-          <button class="btn" id="zoom-fit">Fit</button>
-        </div>
-      </div>
-    </section>
+    <div class="main">
+      <section class="card hero" id="hero"></section>
 
-    <aside class="panel" aria-label="Orders and holds">
-      <div class="tabs" role="tablist" aria-label="Panel">
-        <button role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Orders</button>
-        <button role="tab" id="tab-holds" aria-controls="panel-holds" aria-selected="false" tabindex="-1">Holds</button>
+      <section class="card mapcard mapcol" aria-label="Seat map">
+        <div id="ws-notice"></div>
+        <div class="maptop" id="maptop"></div>
+        <div class="mapwrap" id="mapwrap">
+          <svg class="map" id="map" role="img" aria-label="Seat map of Corniche Arena" data-zoom="1"></svg>
+        </div>
+        <div class="mapbar">
+          <div class="legend" aria-label="Legend">
+            <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".62" class="lg-free"/></svg>free</span>
+            <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".8" class="lg-sold"/></svg>sold (tier)</span>
+            <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".85" class="lg-kill"/><path d="M-.42,-.42L.42,.42M.42,-.42L-.42,.42" class="lg-x"/></svg>killed</span>
+            <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><defs><pattern id="lg-h" width=".4" height=".4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2=".4" class="lg-hatch"/></pattern></defs><circle r=".7" fill="url(#lg-h)" class="lg-held"/></svg>held</span>
+            <span><svg viewBox="-1.2 -1.2 2.4 2.4" aria-hidden="true"><circle r="1.05" class="lg-ring"/><circle r=".75" class="lg-new"/><circle r=".27" class="lg-core"/></svg>new seat</span>
+            <span><svg viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".72" class="lg-sug"/></svg>suggested</span>
+          </div>
+          <div class="scalebar" aria-hidden="true"><svg id="scalebar" width="120" height="14"></svg><span id="scale-text">0 – 10 m</span></div>
+          <div class="zoom">
+            <button class="btn icon" id="zoom-out" aria-label="Zoom out">−</button>
+            <button class="btn icon" id="zoom-in" aria-label="Zoom in">+</button>
+            <button class="btn" id="zoom-fit">Fit</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="side">
+        <section class="card why" id="why" aria-labelledby="why-title"></section>
+        <section class="card plan panel" aria-label="Reseat plan and holds">
+          <div class="tabs" role="tablist" aria-label="Panel">
+            <button role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Reseat plan</button>
+            <button role="tab" id="tab-holds" aria-controls="panel-holds" aria-selected="false" tabindex="-1">Holds</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders"></div>
+          <div class="tabpanel" role="tabpanel" id="panel-holds" aria-labelledby="tab-holds" hidden></div>
+        </section>
       </div>
-      <div class="tabpanel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders"></div>
-      <div class="tabpanel" role="tabpanel" id="panel-holds" aria-labelledby="tab-holds" hidden></div>
-    </aside>
-    <!-- Why drawer: spans the map and the right panel so the three lanes and the Cypher fit (M-1) -->
-    <section class="drawer" id="drawer" hidden aria-labelledby="why-title" role="region"></section>
+    </div>
   </main>
 
   <main class="console" id="view-console" hidden>
