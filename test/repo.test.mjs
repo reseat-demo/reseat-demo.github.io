@@ -52,8 +52,8 @@ test('NF-01 the page loads nothing from other origins (no http(s) URLs in html/j
   const files = walk(join(root, 'docs')).filter((f) => /\.(html|js|css)$/.test(f) && !f.includes('/vendor/'));
   for (const f of files) {
     const t = readFileSync(f, 'utf8');
-    // the planned repo URL appears as text in cli.html ("git clone ..."); it is never loaded
-    const urls = (t.match(/https?:\/\/[^\s"'`)<]+/g) || []).filter((u) => !u.startsWith('http://www.w3.org/') && u !== 'https://github.com/codefixerZ/reseat');
+    // the repo URL appears as text in cli.html ("git clone ..."); it is never loaded
+    const urls = (t.match(/https?:\/\/[^\s"'`)<]+/g) || []).filter((u) => !u.startsWith('http://www.w3.org/') && u !== 'https://github.com/reseat-demo/reseat-demo.github.io');
     assert.deepEqual(urls, [], f);
   }
 });
