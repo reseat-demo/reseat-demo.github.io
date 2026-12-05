@@ -3,6 +3,7 @@ import { h, $, clear } from './dom.js';
 import { ms, secs } from './format.js';
 import { renderLane, fromRelatePath } from './chain.js';
 import { StoppedError } from '../engine/client.js';
+import { ExampleLibrary, exampleParams } from './examples.js';
 
 const MAX_ROWS = 500;
 const MAX_PATHS = 20;
@@ -11,6 +12,10 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
   let running = false;
   let last = null;
   let view = 'table';
+  const library = new ExampleLibrary((file) => fetch(`cypher/examples/${file}`).then((r) => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.text();
+  }));
 
   loadExamples();
   const mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
@@ -20,22 +25,21 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
     const ul = $('#examples');
     try {
       const index = await fetch('cypher/examples/index.json').then((r) => r.json());
+      library.preload(index.map((ex) => ex.file)); // all examples in the background (L-m1)
+      const show = (text) => {
+        $('#cy').value = text;
+        $('#params').value = exampleParams(text);
+      };
       for (const ex of index) {
         ul.append(h('li', {}, h('button', {
           text: ex.title,
-          onclick: async () => {
-            const text = await fetch(`cypher/examples/${ex.file}`).then((r) => r.text());
-            const m = text.match(/^\/\/ params: (\{.*\})\s*$/m);
-            $('#cy').value = text;
-            $('#params').value = m ? m[1] : '{}';
+          onclick: () => {
+            library.choose(ex.file, show).catch(() => { $('#console-err').textContent = `Example ${ex.file} could not be loaded.`; });
             $('#cy').focus();
           },
         })));
       }
-      if (!$('#cy').value) {
-        const first = await fetch(`cypher/examples/${index[0].file}`).then((r) => r.text());
-        $('#cy').value = first;
-      }
+      if (!$('#cy').value) library.choose(index[0].file, (t) => { if (!$('#cy').value) show(t); });
     } catch {
       ul.append(h('li', { class: 'muted', text: 'Examples could not be loaded.' }));
     }
@@ -43,6 +47,7 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
 
   async function run() {
     if (running) return;
+    await library.settled(); // an example picked a moment ago is in the editor before we read it
     const query = $('#cy').value;
     let params = {};
     const err = $('#console-err');

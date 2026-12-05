@@ -4,7 +4,7 @@
 
 It runs entirely in your browser tab. [Relate](https://github.com/relatedb/relate) (an embedded graph database) is compiled to WebAssembly and runs in a Web Worker. No server, no account, no API key, no LLM.
 
-> **Live demo:** https://reseat-demo.github.io/ (no install, no account; desktop Chrome, Edge, Firefox or Safari)
+> **Live demo:** https://reseat-demo.github.io/ (no install, no account; verified in desktop Chrome; Firefox, Safari and Edge are untested)
 >
 > **Source:** https://github.com/reseat-demo/reseat-demo.github.io
 >
@@ -52,7 +52,7 @@ npx serve docs
 
 Open http://localhost:8080. The `.wasm` is fetched as bytes and instantiated, so the server's MIME type for `.wasm` does not matter.
 
-Supported browsers: Chrome, Edge and Firefox 120+, Safari 17+, desktop. Tested so far in Chromium only (see "Status").
+Browsers: verified in desktop Chrome (and Chromium). Firefox, Safari and Edge are untested; the app needs WebAssembly and module Web Workers (see "Status").
 
 ## Tests
 
@@ -128,7 +128,8 @@ This path is optional, unverified, and not needed for the demo. No MCP host conf
 ## Status (2026-12-05)
 
 - Tested: Node 22 headless suite (all passing), and the judge path clicked through in a Chromium-based browser against a local static server at 1440×900, 1280×720 and 1024×768 (including Stop, engine restart after a simulated trap, Reset data, and a blocked `.wasm` showing the error panel). The browser's plans are byte-identical to the golden files. An independent QA oracle reproduced the golden plans.
-- Not tested yet: Firefox, Safari, the live GitHub Pages deployment, a slower reference laptop, the Relate CLI/MCP path.
+- **Live deployment verified in Chrome** (QA live check, 2026-12-05, commit `c6cf72f`; QA's notes are kept with the team's project files, not in this repo). All 43 deployed files have the same SHA-256 as the tested commit, and the CI run passed. Every request (page and worker) goes to `https://reseat-demo.github.io` only, and there are no console or CSP errors. `relate_bg.wasm` is served gzipped (2.7 MB on the wire). Cold load to ready with a fresh profile throttled to 10 Mbit/s took 6.5–10.1 s (3 runs). S1 impact appears in about 170 ms; the S1 plan takes about 300 ms ("6 moved together · 0 upgraded · 1 needs a decision"). Stop restarts the engine in 0.95 s. The exported plan and kill-sheet CSVs are byte-identical to the golden files.
+- **Untested:** Firefox, Safari and Edge; a slower (2020-era) laptop; opening the exported CSVs in Excel or Numbers; the optional Relate CLI/MCP path.
 
 ## Deployment
 

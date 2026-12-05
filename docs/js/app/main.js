@@ -132,7 +132,7 @@ function bootFailed(e) {
     h('h2', { text: "Relate couldn't start in this browser." }),
     h('p', { text: 'Cause:' }),
     h('pre', { class: 'mono', text: cause }),
-    h('p', { text: 'Supported browsers: Chrome, Edge and Firefox 120 or newer, Safari 17 or newer, on a desktop. WebAssembly and module workers must be enabled.' }),
+    h('p', { text: 'Verified in desktop Chrome. Firefox, Safari and Edge are untested. The demo needs WebAssembly and module Web Workers.' }),
     h('p', {}, h('a', { href: 'cli.html', text: 'Other ways to run it (Node.js tests, optional CLI) →' })),
   );
   $('#mapwrap').append(panel);

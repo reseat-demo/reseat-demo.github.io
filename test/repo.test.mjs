@@ -9,9 +9,9 @@ import { freshService } from './helpers.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const ex = (f) => readFileSync(join(root, 'docs/cypher/examples', f), 'utf8');
 
+import { exampleParams as paramsText } from '../docs/js/app/examples.js';
 export function exampleParams(text) {
-  const m = text.match(/^\/\/ params: (\{.*\})\s*$/m);
-  return m ? JSON.parse(m[1]) : {};
+  return JSON.parse(paramsText(text));
 }
 
 test('AC-29 console examples: at least 6, each runs without an engine error', () => {
