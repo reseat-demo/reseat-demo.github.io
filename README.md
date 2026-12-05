@@ -28,12 +28,12 @@ Tickets often go on sale before the production design is final. When the rig is 
 | Time | Do | See |
 |---|---|---|
 | 0:00 | Open the demo link | Header: `Relate WASM 1.5.0 running in this tab · 14,790 nodes · 23,656 rels`. The whole venue drawn to scale, sold seats tinted by price tier. A 60-second tour at the top left. |
-| 0:30 | **S1 Camera platform** (left) | Killed seats flash vermilion under the spike-tape platform; other sections fade. Hero: `The camera platform kills 24 seats, 19 of them sold.` KPI tiles `7 orders · 21 people`, `1 wheelchair party`. |
-| 1:00 | **Propose reseats** (in the hero) | Sky-blue arcs draw to the new blocks, an amber dashed arc to the suggested Silver block: `6 of 7 parties reseated together, same tier`, `6/7` and `1 needs a person`. |
-| 1:30 | Look right: the **Why this move** card has opened on the wheelchair party (O-10025) | Lane 1: customer → order → ticket → killed seat ← fixture. Lane 2: Section 104 → 105 (`ADJACENT`), the new accessible + companion pair (`NEXT_TO`), "+2 more runs". One sentence explains it; **Cypher** opens the exact query, its parameters and timing. |
-| 2:30 | Click the **party of 6** (O-10003, Needs decision) | No block of 6 at Gold or better. Every candidate run counted under the rule it fails; the best lower-tier option (Section 103, Silver). A person decides. |
-| 3:00 | **Console** (top right) → "Search notes + affected only" → **Run** | Full-text search on order notes chained with a graph walk to killed seats, in one statement. Other examples show tables or paths (Path tab). Try "Runaway query (press Stop)" → **Stop** (the engine is restarted and the data reloaded in about a second). |
-| 4:00 | **Holds** tab; **Export** | Two sold seats under exclusive holds, one through a section hold, one through a row hold, each with its coverage path. Plan CSV and kill sheet CSV. |
+| 0:30 | **S1 Camera platform** (left) | Killed seats flash vermilion and get a vermilion outline next to the spike-tape platform; other sections fade. Hero: `The camera platform kills 24 seats, 19 of them sold.` KPI tiles `7 orders · 21 people`, `1 wheelchair party`, `24 seats killed · 19 sold`. **Affected · Zoom** frames the sections involved; **Fit** shows the whole venue again. |
+| 1:00 | **Propose reseats** (the fourth tile in the hero) | Sky-blue arcs draw to the new blocks, an amber dashed arc to the suggested Silver block: `6 of 7 parties reseated together, same tier`, `6/7` and `1 needs a person`. |
+| 1:30 | Look right: the **Why this move** card has opened on the wheelchair party (O-10025) | Lane 1: customer → order → ticket → killed seat ← fixture. Lane 2: Section 104 → 105 (`ADJACENT`), the new accessible + companion pair (`NEXT_TO`), "+2 more runs". One sentence explains it ("Relate ranked all 3 free runs of 2 … that fit"); **Cypher** opens the exact query, its parameters and timing, with **Copy** (query + parameters) and **Open in console**. |
+| 2:30 | Click the **party of 6** (O-10003, Needs decision) | None of the 4,440 runs of 6 within reach fits at Gold or better; one bar counts them by the first rule they fail (4,022 taken · 387 held · 19 killed · 12 lower tier). The best lower-tier option is 103 · J · 12–17 (Section 103, Silver). A person decides. |
+| 3:00 | **Graph console** (header) → "Search notes + affected only" → **Run** | Full-text search on order notes chained with a graph walk to killed seats, in one statement. Other examples show tables or paths (Path tab). Try "Runaway query (press Stop)" → **Stop** (the engine is restarted and the data reloaded in about a second). |
+| 4:00 | **Holds** tab (the Why card folds to its header); **Export** (header) | Two sold seats under exclusive holds, one through a section hold, one through a row hold, each with its coverage path. Plan CSV and kill sheet CSV. |
 
 Also try S2 (stage thrust, 18 orders; two parties of 6 need a decision and get different lower-tier suggestions) and S3 (sound desk in Section 109: the empty Section 110 next door is under a sponsor hold on the whole section, so the four Silver parties move to Silver blocks in 101–102 rather than being upgraded to the floor; a wheelchair party of 5 has no accessible block and needs a decision).
 
@@ -58,7 +58,7 @@ Browsers: verified in desktop Chrome (and Chromium). Firefox, Safari and Edge ar
 
 ```sh
 npm ci --ignore-scripts      # one dev dependency: @relate/relate-wasm 1.5.0 (no install script)
-npm test                     # Node 22; about 80 s
+npm test                     # Node 22; 98 tests, about 100 s
 ```
 
 The tests load the **same vendored WASM bundle the site ships** (`docs/vendor/relate-wasm-1.5.0/`) headless with `initSync`, build the graph from `docs/data/venue.json` + `docs/cypher/load.cypher`, and check every acceptance criterion they can: impact and plans equal the golden files in `test/golden/`, plan invariants checked by separate Cypher queries (party together, no downgrade, accessibility, free seats only, no seat used twice), planted negative cases, injection attempts, CSV format, determinism.
@@ -106,7 +106,7 @@ It is a greedy, explainable plan, not a global optimum.
 
 Relate WASM **1.5.0** (`@relate/relate-wasm`, pinned and vendored), in a dedicated Web Worker, in memory:
 
-- `init`, `new RelateDb()`, `execute`, `executeScript` (the whole load script with one `$venue` parameter), `renderResult` (the console's summary line under each result: row count and write statistics, as Relate formats them), `reset` (Reset data), `isWasmTrap` from `trap.js` (engine-stopped handling); `CALL dbms.components()` for the version shown in the header.
+- `init`, `new RelateDb()`, `execute`, `executeScript` (the whole load script with one `$venue` parameter), `renderResult` (the console's summary line under a result, for write statistics as Relate formats them; the row count and time are shown next to **Run**), `reset` (Reset data), `isWasmTrap` from `trap.js` (engine-stopped handling); `CALL dbms.components()` for the version shown in the header.
 - Cypher: quantified path patterns with an inline predicate for adjacent free seats `((x:Seat)-[:NEXT_TO]->(y:Seat WHERE …)){k-1}`; `ANY SHORTEST … {0,8}` for section distance; `[:IN*0..2]` for hold coverage; `EXISTS {}` and `COUNT {}` subqueries; `CREATE FULLTEXT INDEX` + `SEARCH … FULLTEXT INDEX` chained with a graph traversal (search notes, affected orders only); indexes.
 - Only APIs present in the published 1.5.0 package are used (checked against its `relate.d.ts`). Not used because not in 1.5.0: browser transactions, `classify`, `options`.
 - Relate WASM has no statement timeout in the browser, so the app runs it in a worker and **Stop** terminates the worker and reloads the seed.
@@ -126,11 +126,11 @@ relate serve --database reseat.rl --mcp stdio --read-only        # read-only MCP
 
 This path is optional, unverified, and not needed for the demo. No MCP host configuration is provided or tested; an MCP host would need the user's own LLM subscription. Example questions one could ask such a host: "Which orders lose seats if the camera platform goes in?", "Which sold seats are under a sponsor hold?", "How many free runs of 4 seats are left in Section 105?", "Which sections are one hop from 104?", "Which wheelchair parties are affected by any active fixture?".
 
-## Status (2026-12-05)
+## Status (2026-12-06)
 
-- Tested: Node 22 headless suite (all passing), and the judge path clicked through in a Chromium-based browser against a local static server at 1440×900, 1280×720 and 1024×768 (including Stop, engine restart after a simulated trap, Reset data, and a blocked `.wasm` showing the error panel). The browser's plans are byte-identical to the golden files. An independent QA oracle reproduced the golden plans.
-- **Live deployment verified in Chrome** (QA live check, 2026-12-05, commit `c6cf72f`; QA's notes are kept with the team's project files, not in this repo). All 43 deployed files have the same SHA-256 as the tested commit, and the CI run passed. Every request (page and worker) goes to `https://reseat-demo.github.io` only, and there are no console or CSP errors. `relate_bg.wasm` is served gzipped (2.7 MB on the wire). Cold load to ready with a fresh profile throttled to 10 Mbit/s took 6.5–10.1 s (3 runs). S1 impact appears in about 170 ms; the S1 plan takes about 300 ms ("6 moved together · 0 upgraded · 1 needs a decision"). Stop restarts the engine in 0.95 s. The exported plan and kill-sheet CSVs are byte-identical to the golden files.
-- **Untested:** Firefox, Safari and Edge; a slower (2020-era) laptop; opening the exported CSVs in Excel or Numbers; the optional Relate CLI/MCP path.
+- **Tested (this build, locally):** the Node 22 headless suite (98 tests, all passing), and the judge path in headless Chrome against a local static server at 1440×900, 1366×768, 1280×720, 1024×768, 900×700 and 390×844, including Stop, engine restart after a simulated trap, Reset data, a blocked `.wasm` (error panel), keyboard-only use and reduced motion. Plans for S1, S2, S3 and S1+S2+S3 in the browser are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs. An independent QA oracle reproduced the golden plans, and QA checked every Why card against its own Cypher. Cold load with a fresh profile at 10 Mbit/s from a local server: about 4 s with gzip, about 9 s without.
+- **Live site:** https://reseat-demo.github.io/ was verified on 2026-12-05 for the previous UI. This UI is not deployed yet; live verification (all requests same-origin, no console or CSP errors, `.woff2` fonts served as `font/woff2`, cold-load timing) will be re-run after the deploy and this section updated.
+- **Untested:** Firefox, Safari and Edge; a slower (2020-era) laptop; screen readers (only the accessibility tree was inspected); opening the exported CSVs in Excel or Numbers; the optional Relate CLI/MCP path.
 
 ## Deployment
 
@@ -139,7 +139,8 @@ This path is optional, unverified, and not needed for the demo. No MCP host conf
 ## Third-party
 
 - `@relate/relate-wasm` 1.5.0, Apache-2.0, vendored unmodified (see `NOTICE`).
-- Nothing else at runtime: no CDN, no third-party fonts (Inter is self-hosted from `docs/vendor/inter/`), no analytics. A CSP meta tag restricts the page to its own origin.
+- Inter typeface (The Inter Project Authors), SIL Open Font License 1.1: the Latin and Latin Extended woff2 files, unmodified and self-hosted from `docs/vendor/inter/` (licence included; see `NOTICE`).
+- Nothing else at runtime: no CDN, no font service, no analytics. A CSP meta tag restricts the page to its own origin.
 - Dev/test: Node 22 built-in test runner.
 
 ## AI-use statement
