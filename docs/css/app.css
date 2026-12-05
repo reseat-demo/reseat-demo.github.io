@@ -657,3 +657,10 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
   .tabbar { flex-wrap: wrap; padding-right: 0; }
   .plan-tools { margin-left: 0; width: 100%; padding: 0 var(--s3) var(--s2); flex-wrap: wrap; }
 }
+/* 1024-1279: KPIs go under the headline, filter chips get their own row */
+@media (max-width: 1279px) and (min-width: 1024px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+  .kpis .kpi { flex: 1 1 0; min-width: 0; }
+  .tabbar { flex-wrap: wrap; padding-right: 0; }
+  .plan-tools { margin-left: 0; width: 100%; padding: 0 var(--s3) var(--s2); }
+}
