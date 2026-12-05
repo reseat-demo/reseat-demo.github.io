@@ -47,6 +47,7 @@ export class SeatMap {
     this.gSections = s('g', { class: 'sections' });
     this.gFixtures = s('g', { class: 'fixtures' });
     this.gSeats = s('g', { class: 'seats' });
+    this.gHit = s('g', { class: 'hits' });
     this.gKills = s('path', { class: 'kill-x', d: '' });
     this.gKillsUnsold = s('path', { class: 'kill-x unsold', d: '' });
     this.gPips = s('g', { class: 'pips' });
@@ -57,7 +58,7 @@ export class SeatMap {
     this.gLeaders = s('g', { class: 'leaders' });
     this.gBadges = s('g', { class: 'badges' });
     this.gCallout = s('g', { class: 'callout' });
-    svg.append(this.gGrid, this.gSections, this.gFixtures, this.gSeats, this.gKills, this.gKillsUnsold, this.gPips, this.gFx, this.gPop, this.gRings, this.gLabels, this.gLeaders, this.gBadges, this.gCallout);
+    svg.append(this.gGrid, this.gSections, this.gFixtures, this.gSeats, this.gHit, this.gKills, this.gKillsUnsold, this.gPips, this.gFx, this.gPop, this.gRings, this.gLabels, this.gLeaders, this.gBadges, this.gCallout);
     svg.addEventListener('click', (e) => {
       const id = e.target?.dataset?.id;
       if (id && this.onSeatClick) this.onSeatClick(id);
@@ -90,19 +91,58 @@ export class SeatMap {
     this.setView(this.bounds, false);
   }
 
+  // Active fixtures: hatched spike tape with a readable tag (>= 1 m type, S+ R1 item 1).
+  // With nothing switched on, every scenario fixture is drawn as a dashed outline with
+  // its S1 / S2 / S3 tag, so the idle map shows where to click (S+ R1 item 8).
   drawFixtures(fixtures, killedSeatIds = []) {
     clear(this.gFixtures);
+    const idle = !fixtures.some((f) => f.active);
     for (const f of fixtures) {
-      if (!f.active) continue;
+      if (!f.active && !(idle && f.kind !== 'custom' && f.w)) continue;
       let box = f.w ? { x: f.x, y: f.y, w: f.w, h: f.h } : null;
       if (!box) box = this.bbox(killedSeatIds.filter(Boolean), 0.4); // custom: hull of its seats
       if (!box) continue;
-      const label = f.kind === 'custom' ? 'CUSTOM KILL' : `${f.name.replace(/\s*\(.*\)$/, '').toUpperCase()} · ${f.scenario}`;
-      const tw = Math.max(box.w, label.length * 0.34 + 0.6);
+      if (!f.active) {
+        const tag = f.scenario;
+        this.gFixtures.append(s('g', { class: `fixture idle${f.scenario === 'S1' ? ' invite' : ''}`, 'data-fx': f.id },
+          s('rect', { class: 'fp-idle', x: box.x, y: box.y, width: box.w, height: box.h, rx: 0.2 }),
+          s('rect', { class: 'tape', x: box.x, y: box.y + box.h + 0.15, width: tag.length * 0.7 + 0.8, height: 1.4, rx: 0.2 }),
+          s('text', { x: box.x + 0.4, y: box.y + box.h + 0.87, text: tag })));
+        continue;
+      }
+      const name = f.kind === 'custom' ? 'CUSTOM KILL' : f.name.replace(/\s*\(.*\)$/, '').toUpperCase();
+      const full = f.kind === 'custom' ? name : `${name} · ${f.scenario}`;
+      const label = full.length * 0.66 + 0.8 <= box.w ? full : name;
+      const tw = Math.max(box.w, label.length * 0.66 + 0.8);
       this.gFixtures.append(s('g', { class: 'fixture' },
         s('rect', { class: 'fp', x: box.x, y: box.y, width: box.w, height: box.h, rx: 0.2 }),
-        s('rect', { class: 'tape', x: box.x, y: box.y + box.h + 0.15, width: tw, height: 0.75, rx: 0.12 }),
-        s('text', { x: box.x + 0.3, y: box.y + box.h + 0.53, text: label })));
+        s('rect', { class: 'tape', x: box.x, y: box.y + box.h + 0.15, width: tw, height: 1.5, rx: 0.2 }),
+        s('text', { x: box.x + 0.4, y: box.y + box.h + 0.92, text: label })));
+    }
+  }
+
+  // Vermilion outline around each block of killed seats (one per section), padded 0.6 m.
+  // pulse: two expanding rings when the change is switched on (off under reduced motion).
+  hitMarkers(ids, pulse = false) {
+    clear(this.gHit);
+    const bySec = new Map();
+    for (const id of ids ?? []) {
+      const sec = this.seats[this.index.get(id)]?.section;
+      if (!sec) continue;
+      if (!bySec.has(sec)) bySec.set(sec, []);
+      bySec.get(sec).push(id);
+    }
+    for (const list of bySec.values()) {
+      const b = this.bbox(list, 0.6);
+      if (!b) continue;
+      const r = s('rect', { class: 'hit', x: b.x, y: b.y, width: b.w, height: b.h, rx: 0.4 });
+      this.gHit.append(r);
+      if (pulse && !reducedMotion()) {
+        const ring = s('rect', { class: 'hit-pulse', x: b.x, y: b.y, width: b.w, height: b.h, rx: 0.4 });
+        this.gHit.append(ring);
+        const a = ring.animate?.([{ transform: 'scale(1)', opacity: 0.9 }, { transform: 'scale(1.15)', opacity: 0 }], { duration: 600, iterations: 2, easing: 'ease-out' });
+        if (a) a.onfinish = () => ring.remove(); else ring.remove();
+      }
     }
   }
 
@@ -298,11 +338,11 @@ export class SeatMap {
     const p = this.addLeader(order, fromIds, toIds, { animate, cls: 'dec', bend: -0.22 });
     const b = this.centroid(toIds);
     if (!p || !b || !label) return p;
-    const w = label.length * 0.5 + 1;
+    const w = label.length * 0.6 + 1.2;
     let x = b.x - w / 2;
     if (this.bounds) x = Math.max(this.bounds.x + 0.3, Math.min(x, this.bounds.x + this.bounds.w - w - 0.3));
     // above the suggested run: the dashed arc comes in from below, so the label never sits on it
-    this.gLeaders.append(s('g', { class: 'dec-label', 'data-order': order }, s('rect', { x, y: b.y - 2.6, width: w, height: 1.6, rx: 0.4 }), s('text', { x: x + w / 2, y: b.y - 1.78, text: label })));
+    this.gLeaders.append(s('g', { class: 'dec-label', 'data-order': order }, s('rect', { x, y: b.y - 3.0, width: w, height: 2.0, rx: 0.4 }), s('text', { x: x + w / 2, y: b.y - 1.98, text: label })));
     return p;
   }
 
@@ -346,12 +386,12 @@ export class SeatMap {
     this.gLeaders.classList.toggle('only', !!(only && order));
   }
 
-  hopBadge(sectionId, hops) {
+  hopBadge(sectionId, hops, tone = '') {
     clear(this.gBadges);
     const sec = this.outline?.sections.find((x) => x.id === sectionId);
     if (!sec) return;
     const x = sec.x + sec.w - 0.2, y = sec.y + 0.2;
-    this.gBadges.append(s('g', { class: 'hop-badge' }, s('circle', { cx: x, cy: y, r: 0.9 }), s('text', { x, y, text: String(hops) })));
+    this.gBadges.append(s('g', { class: `hop-badge${tone ? ' ' + tone : ''}` }, s('circle', { cx: x, cy: y, r: 0.9 }), s('text', { x, y, text: String(hops) })));
   }
 
   // ---- framing (3 zoom stops + auto-frame; no free pan/zoom) ----

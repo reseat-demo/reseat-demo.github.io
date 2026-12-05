@@ -116,11 +116,14 @@ export function initConsole({ getClient, onStopped, onReset, took, notice }) {
 
   // The summary line from Relate's renderResult: tables end with "N rows",
   // graph (gram) and write results start with a "// ..." comment line.
+  // A bare row count repeats the "N rows · ms" next to Run, so only write
+  // statistics and other notes are shown (m9; S+ R1 item 7).
   function renderSummary(render) {
     if (!render?.text) return '';
     const lines = render.text.split('\n').map((l) => l.trim()).filter(Boolean);
-    const line = lines.find((l) => l.startsWith('//')) ?? (render.kind === 'table' ? lines.at(-1) : '');
-    return line ? `renderResult (${render.kind}): ${line.replace(/^\/\/\s*/, '')}` : '';
+    const line = (lines.find((l) => l.startsWith('//')) ?? (render.kind === 'table' ? lines.at(-1) : '')).replace(/^\/\/\s*/, '');
+    if (!line || /^\d[\d,]*\s+rows?$/i.test(line)) return '';
+    return `Relate: ${line}`;
   }
 
   function pathsOf(env) {

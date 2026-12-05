@@ -216,7 +216,9 @@ header.top { display: flex; align-items: center; gap: var(--s4); padding: 0 var(
 .tier { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
 .tier i { width: 8px; height: 8px; border-radius: 50%; }
 .tier i.PLAT { background: var(--plat); } .tier i.GOLD { background: var(--gold); } .tier i.SILVER { background: var(--silver); }
-.tier.spot { margin-left: auto; color: var(--ink); border-color: var(--line-2); }
+.tier.spot { margin-left: auto; color: var(--ink); border-color: var(--line-2); background: var(--surface-2); box-shadow: var(--sh-1); cursor: pointer; font-weight: 500; }
+.tier.spot:hover { background: var(--surface-3); border-color: var(--ink-4); }
+.tier.spot .z { color: var(--new); font-weight: 600; }
 .tier.spot i { background: var(--kill); }
 .mapwrap { position: relative; flex: 1; min-height: 0; }
 svg.map { position: absolute; inset: 4px 6px; width: calc(100% - 12px); height: calc(100% - 8px); display: block; }
@@ -229,6 +231,9 @@ svg.map { position: absolute; inset: 4px 6px; width: calc(100% - 12px); height: 
 .map .sec-hull.SILVER { fill: rgba(147,164,184,.05); stroke: rgba(147,164,184,.2); }
 .map .sec-hull.hop { stroke: var(--new); stroke-width: 2px; stroke-dasharray: 6 3; }
 .map .sec-hull.focus { stroke: var(--new); stroke-width: 2px; stroke-opacity: .9; }
+.map .sec-hull.focus-dec { stroke: var(--decision); stroke-width: 2px; stroke-opacity: .95; }
+.map .hop-badge.dec circle { fill: var(--decision); }
+.map .hop-badge.dec text { fill: #1E1708; }
 .map .sec-label { fill: var(--ink-3); font: 600 1.05px var(--font-ui); }
 .map .sec-label .t { fill: var(--ink-4); font-weight: 500; }
 .map .sec-label.hot { fill: var(--ink); }
@@ -242,7 +247,14 @@ svg.map { position: absolute; inset: 4px 6px; width: calc(100% - 12px); height: 
 .map[data-zoom="2"] .lod2, .map[data-zoom="3"] .lod2, .map[data-zoom="3"] .lod6 { display: inline; }
 .map .fixture rect.fp { fill: url(#hatch-tape); stroke: var(--tape); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .map .fixture rect.tape { fill: var(--tape); }
-.map .fixture text { fill: var(--tape-ink); font: 700 .5px var(--font-ui); letter-spacing: .04px; dominant-baseline: central; }
+.map .fixture text { fill: var(--tape-ink); font: 700 1px var(--font-ui); letter-spacing: .03px; dominant-baseline: central; }
+.map .fixture.idle .fp-idle { fill: rgba(245,197,66,.05); stroke: var(--tape); stroke-opacity: .55; stroke-width: 1.4px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.map .fixture.idle .tape { fill: var(--tape); fill-opacity: .85; }
+.map .fixture.idle text { font-size: .95px; }
+@media (prefers-reduced-motion: no-preference) { .map .fixture.invite .tape { animation: tagpulse 1.8s ease-in-out infinite; } }
+@keyframes tagpulse { 0%, 100% { fill-opacity: .85; } 50% { fill-opacity: .4; } }
+.map .hits .hit { fill: rgba(255,106,61,.10); stroke: var(--kill); stroke-width: 1.6px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .hits .hit-pulse { fill: none; stroke: var(--kill); stroke-width: 2px; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 .map .seats g { transition: opacity .25s; }
 .map .seats g.dimmed { opacity: var(--dim); }
 .map .seats circle { stroke-width: 1px; vector-effect: non-scaling-stroke; transition: opacity .12s, fill .12s; }
@@ -267,15 +279,15 @@ svg.map { position: absolute; inset: 4px 6px; width: calc(100% - 12px); height: 
 .map .flash circle { fill: #FFD2C2; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .map .pop circle { fill: none; stroke: var(--new); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .map .ring { fill: none; stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.map .leader { fill: none; stroke: var(--new); stroke-width: 2.4px; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .75; }
-.map .leader.dec { stroke: var(--decision); stroke-dasharray: 6 4; opacity: .9; }
+.map .leader { fill: none; stroke: var(--new); stroke-width: 2.4px; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-opacity: .6; }
+.map .leader.dec { stroke: var(--decision); stroke-dasharray: 6 4; stroke-opacity: .9; }
 .map .leaders.many .leader { opacity: .5; }
-.map .leaders .leader.sel { opacity: 1; stroke-width: 3.4px; filter: drop-shadow(0 0 3px rgba(76,201,240,.9)); }
+.map .leaders .leader.sel { opacity: 1; stroke-opacity: 1; stroke-width: 3.4px; filter: drop-shadow(0 0 3px rgba(76,201,240,.9)); }
 .map .leaders .leader.dec.sel { filter: drop-shadow(0 0 3px rgba(245,158,11,.8)); }
 .map .leaders.only .leader:not(.sel), .map .leaders.only .leader-tag, .map .leaders.only .dec-label { opacity: .15; }
 .map .leader-tag { fill: var(--new); font: 600 .9px var(--font-ui); }
 .map .dec-label rect { fill: #1E1708; stroke: var(--decision); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.map .dec-label text { fill: var(--decision-text); font: 650 .9px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
+.map .dec-label text { fill: var(--decision-text); font: 650 1.1px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
 .map .callout rect { fill: var(--surface-2); stroke: var(--new); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .map .callout .t1 { fill: var(--ink); font: 650 1.05px var(--font-ui); }
 .map .callout .t2 { fill: var(--ink-2); font: 500 .85px var(--font-ui); }
@@ -581,3 +593,58 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
 .graph.vertical .g-node text.nm { font-size: 11px; }
 .graph.vertical .g-node text.ty { font-size: 8px; }
 .nowrap { white-space: nowrap; }
+
+/* ---------- S+ round 2 ---------- */
+/* wheelchair: ISA icon in currentColor (R1 item 5) */
+.isa { display: inline-block; vertical-align: -0.15em; flex: none; }
+.wc { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+.kpi b .wc { color: var(--ink); }
+.graph .g-node .isa-in { stroke: var(--n-node-ink); color: var(--n-node-ink); }
+/* hero: Propose as the 4th KPI tile (R1 item 3) */
+.kpi.cta { display: flex; flex-direction: column; justify-content: center; gap: 2px; text-align: left; min-width: 136px; border: 0; background: var(--new); color: var(--new-ink); cursor: pointer; font: inherit; box-shadow: 0 0 0 1px rgba(76,201,240,.4), 0 8px 20px -8px rgba(76,201,240,.55); }
+.kpi.cta:hover { background: #6AD4F3; }
+.kpi.cta .t { font-size: 15px; line-height: 20px; font-weight: 650; color: var(--new-ink); white-space: nowrap; }
+.kpi.cta .s { font-size: 11.5px; line-height: 15px; color: rgba(4,32,42,.78); white-space: nowrap; }
+.kpi.cta[aria-disabled="true"] { cursor: progress; opacity: .85; }
+.kpi.busy { display: flex; flex-direction: column; justify-content: center; min-width: 136px; }
+.kpi.busy .t { font-size: 13px; font-weight: 600; color: var(--new); }
+/* right column: tabs + filter chips on one row (R1 item 4a) */
+.tabbar { display: flex; align-items: center; gap: var(--s2); border-bottom: 1px solid var(--line); padding-right: var(--s3); }
+.tabbar .tabs { border-bottom: 0; flex: none; }
+.plan-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; padding-top: var(--s2); min-width: 0; }
+.plan-tools .fchips { margin-left: 0; }
+.plan-tools .btn.sm { height: 24px; padding: 0 8px; }
+#panel-orders .summary.compact { display: none; }
+/* needs-decision census: one stacked bar + one-line legend (R1 item 4b) */
+.census { margin: 0 0 10px; }
+.census .stack { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-3); gap: 1px; }
+.census .stack i { display: block; height: 100%; min-width: 2px; }
+.census .stack .taken { background: var(--ink-4); }
+.census .stack .hold { background: repeating-linear-gradient(135deg, var(--hold) 0 2px, var(--surface-3) 2px 4px); }
+.census .stack .killed { background: var(--kill); }
+.census .stack .tier { background: var(--decision); }
+.census .stack .accessibility { background: var(--plat); }
+.census .legend-line { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; font-size: 11.5px; color: var(--ink-3); }
+.census .legend-line span { display: inline-flex; align-items: center; gap: 4px; }
+.census .legend-line > span::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--k, var(--ink-4)); }
+.census .legend-line .count { color: var(--ink); font-variant-numeric: tabular-nums; }
+.census .legend-line .k-taken { --k: var(--ink-4); } .census .legend-line .k-hold { --k: var(--hold); } .census .legend-line .k-killed { --k: var(--kill); } .census .legend-line .k-tier { --k: var(--decision); } .census .legend-line .k-accessibility { --k: var(--plat); }
+/* Why card collapses to its header while Holds is open (R1 item 4c) */
+.why-toggle { flex: none; width: 26px; height: 22px; padding: 0; justify-content: center; border-radius: 6px; }
+.why-toggle svg { transition: transform .15s; }
+.why.collapsed { flex: none; overflow: hidden; padding-bottom: 8px; }
+.why.collapsed .why-h { margin-bottom: 0; }
+.why.collapsed > :not(.why-h) { display: none; }
+.why.collapsed .why-toggle svg { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .why-toggle svg { transition: none; } }
+/* Why graph: the right-most node's labels end at the node's right edge (R1 item 2) */
+.graph .g-node text.nm.end, .graph .g-node text.ty.end { text-anchor: end; }
+/* tour: done steps show a check (R1 item 8) */
+.try li.done .sdot { font-size: 11px; }
+#panel-orders .summary.sr-only { position: absolute; padding: 0; border: 0; }
+.plan-tools .fchip { padding: 0 7px; }
+.tabbar .tabs [role="tab"] { margin-right: 2px; padding-left: 4px; padding-right: 4px; }
+.tabbar .tabs { padding-left: var(--s3); gap: 6px; }
+.why-h .label { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.why-h .label .q { overflow: hidden; text-overflow: ellipsis; }
+.kpis .kpi:not(.cta) > span { white-space: normal; max-width: 128px; }

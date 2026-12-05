@@ -2,7 +2,7 @@
 // library and no force layout. Used by the Why drawer, the Holds tab and the
 // console Path view.
 
-import { h, s } from './dom.js';
+import { h, s, isaShape } from './dom.js';
 import { seatLabel } from './format.js';
 
 // Fixed lanes, left to right. Nodes are spaced by their own width plus a gap,
@@ -239,7 +239,7 @@ export function whyGraphModel(why, ctx = {}) {
       }
     } else {
       // needs a person: the rejected rule as an edge, then the best lower-tier option (or none)
-      const rule = `no ${TIER_LABEL[o.oldTier] ?? o.oldTier} run of ${o.party}${o.accessible ? ' \u267F\uFE0E' : ''}`;
+      const rule = `no ${TIER_LABEL[o.oldTier] ?? o.oldTier}${o.accessible ? ' accessible' : ''} run of ${o.party}`;
       if (o.suggestion && runSeats.length) {
         const sh = o.suggestion.sectionHops ?? hops;
         const tIdx = add({ kind: 'section', id: target, label: 'Section', lane: 1, col: 1, inner: target, name: `Section ${target}`, type: `${tierName} · ${sh} hop${sh === 1 ? '' : 's'}`.toUpperCase() });
@@ -267,7 +267,7 @@ function laneOneNode(n, o, col) {
     case 'Customer': return { ...base, kind: 'customer', inner: initials(n.title), name: n.title, type: 'CUSTOMER', rtl: /[؀-ۿ]/.test(n.title) };
     case 'Order': return { ...base, kind: 'order', inner: `×${o.party}`, name: n.id, type: 'ORDER' };
     case 'Ticket': return { ...base, kind: 'ticket', inner: 'T', name: n.id, type: 'TICKET' };
-    case 'Seat': return { ...base, kind: 'kill', inner: '', name: seatLabel(n.id), type: n.accessible ? 'SEAT · \u267F\uFE0E · KILLED' : 'SEAT · KILLED' };
+    case 'Seat': return { ...base, kind: 'kill', inner: '', name: seatLabel(n.id), type: n.accessible ? 'ACCESSIBLE · KILLED' : 'SEAT · KILLED' };
     case 'Fixture': return { ...base, kind: 'tape', inner: n.sub || 'FX', name: cap(n.title.toLowerCase()), type: 'FIXTURE' };
     default: return { ...base, kind: 'section', inner: '', name: n.title, type: n.label.toUpperCase() };
   }
@@ -276,10 +276,12 @@ function laneOneNode(n, o, col) {
 // n is a lane node from fromRelatePath (Seat: id, accessible, sub = wheelchair | companion | state)
 function runSeatNode(n, lane, col, tone) {
   const acc = !!n.accessible;
-  return { kind: tone, id: n.id, label: 'Seat', lane, col, inner: acc ? '\u267F\uFE0E' : seatNo(n.id), name: seatLabel(n.id), type: acc ? 'ACCESSIBLE' : n.sub === 'companion' ? 'COMPANION' : 'SEAT · NEW' };
+  return { kind: tone, id: n.id, label: 'Seat', lane, col, inner: acc ? WC : seatNo(n.id), name: seatLabel(n.id), type: acc ? 'ACCESSIBLE' : n.sub === 'companion' ? 'COMPANION' : 'SEAT · NEW' };
 }
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// marker for "draw the wheelchair icon here" inside a node
+const WC = '\u0000wc';
 
 let graphSeq = 0;
 
@@ -361,14 +363,19 @@ export function renderWhyGraph(model, opts = {}) {
     g.append(s('circle', { class: `body fill-${cls}`, cx: x, cy: y, r: R0 }));
     const k7 = R0 * 0.39;
     if (n.kind === 'kill') g.append(s('path', { class: 'xmark', d: `M${x - k7} ${y - k7}l${2 * k7} ${2 * k7}M${x + k7} ${y - k7}l${-2 * k7} ${2 * k7}` }));
-    else g.append(s('text', { class: 'in', x, y, text: clip(n.inner, 5), 'font-size': [...String(n.inner)].length > 3 ? 7.5 : null }));
+    else if (n.inner === WC) {
+      // ISA icon, 14 px, centred in the node (S+ R1 item 5)
+      g.append(s('g', { class: 'isa-in', transform: `translate(${x - 7} ${y - 7}) scale(${14 / 24})`, fill: 'none', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, ...isaShape()));
+    } else g.append(s('text', { class: 'in', x, y, text: clip(n.inner, 5), 'font-size': [...String(n.inner)].length > 3 ? 7.5 : null }));
+    // the right-most column ends its labels at the node's right edge so they never clip (S+ R1 item 2)
+    const endCol = !L.vertical && n.col === 4;
     const nm = L.vertical
       ? s('text', { class: 'nm', x: x + R0 + 14, y: y - 1, 'text-anchor': 'start', text: clip(n.name, 26) })
-      : s('text', { class: 'nm', x, y: y + 34, text: clip(n.name, 16) });
+      : s('text', { class: `nm${endCol ? ' end' : ''}`, x: endCol ? x + R0 + 3 : x, y: y + 34, text: clip(n.name, 16) });
     if (n.rtl) nm.setAttribute('direction', 'rtl');
     const ty = L.vertical
       ? s('text', { class: 'ty', x: x + R0 + 14, y: y + 11, 'text-anchor': 'start', text: clip(n.type, 30) })
-      : s('text', { class: 'ty', x, y: y + 45, text: clip(n.type, 22) });
+      : s('text', { class: `ty${endCol ? ' end' : ''}`, x: endCol ? x + R0 + 3 : x, y: y + 45, text: clip(n.type, 22) });
     g.append(nm, ty);
     if (opts.onHover && n.kind !== 'ghost') {
       g.addEventListener('mouseenter', () => opts.onHover(n));

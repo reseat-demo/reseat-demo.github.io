@@ -4,7 +4,7 @@
 
 import { EngineClient, EngineError, StoppedError } from '../engine/client.js';
 import { SeatMap } from './map.js';
-import { h, s, $, $$, clear, reducedMotion } from './dom.js';
+import { h, s, $, $$, clear, reducedMotion, isaIcon } from './dom.js';
 import { n, ms, secs, seatRange, plural, reasonText, TIER_NAME, highlight, noSuggestionText } from './format.js';
 import { renderLane, fromRelatePath, whyGraphModel, renderWhyGraph } from './chain.js';
 import { initConsole } from './console.js';
@@ -215,11 +215,14 @@ async function refresh({ frame = false } = {}) {
   renderMapTop();
   updateExport();
   updateMapLabel();
+  const killedNow = states.filter((x) => x.state === 'killed').map((x) => x.id);
+  const fresh = killedNow.filter((id) => !before.has(id));
+  map.hitMarkers(killedNow, frame && fresh.length > 0);
   if (frame) {
     // whole venue in view, never an auto-crop (S+ b); the new kills flash in seat order
     map.fit();
     drawScale();
-    map.flashKills(states.filter((x) => x.state === 'killed' && !before.has(x.id)).map((x) => x.id));
+    map.flashKills(fresh);
   }
 }
 
@@ -323,24 +326,28 @@ function renderHero() {
   const proof = h('p', {}, 'One graph walk ', h('span', { class: 'mono', text: 'Fixture → Seat ← Ticket ← Order ← Customer' }));
   if (plan) proof.append(', then the nearest free run per party ', h('span', { class: 'mono num nowrap', text: `· ${ms(plan.ms)}` }));
   else proof.append(' ', h('span', { class: 'mono num nowrap', text: `· ${ms(imp.elapsed_ms ?? 0)}` }));
-  const row = h('div', { class: 'proofrow' }, proof);
-  left.append(row);
-  if (imp.orders > 0 && !state.plan) {
-    const btn = h('button', { class: 'btn primary', id: 'propose', onclick: propose, text: 'Propose reseats', title: 'Finds a free block for every party: together, same tier or better, accessible seats kept, holds never touched' });
-    if (state.planning) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(imp.orders, 'order')}…`; }
-    row.prepend(btn);
-    if (focusedPropose) queueMicrotask(() => $('#propose')?.focus({ preventScroll: true }));
-  }
-  left.append(syn);
+  left.append(h('div', { class: 'proofrow' }, proof), syn);
 
   kpis.append(kpi('orders', imp.orders, `orders · ${plural(imp.people, 'person', 'people')}`, 'kill'));
-  kpis.append(kpi('wc', imp.accessibleOrders, imp.accessibleOrders === 1 ? 'wheelchair party' : 'wheelchair parties', null, wheelchairMark()));
+  kpis.append(kpi('wc', imp.accessibleOrders, imp.accessibleOrders === 1 ? 'wheelchair party' : 'wheelchair parties', null, wheelchairMark(20)));
   if (plan) {
     const sm = plan.summary;
     kpis.append(kpi('moved', sm.moved, sm.upgraded ? `together · ${n(sm.upgraded)} upgraded` : 'together, same tier', 'new', null, sm.affected));
     kpis.append(kpi('dec', sm.needsDecision, sm.needsDecision === 1 ? 'needs a person' : 'need a person', 'dec'));
   } else if (imp.orders > 0) {
-    kpis.append(kpi('moved', null, 'together (propose)', 'blank'), kpi('dec', null, 'need a person', 'blank'));
+    // before a plan: no placeholder dashes; the 4th tile is the Propose call to action (S+ R1 item 3)
+    kpis.append(kpi('killed', imp.killed, `seats killed · ${n(imp.killedSold)} sold`, 'kill'));
+    if (state.plan) {
+      kpis.append(h('div', { class: 'kpi busy', role: 'status' }, h('span', { class: 't', text: `Placing ${plural(imp.orders, 'party', 'parties')}…` })));
+    } else {
+      const busy = !!state.planning;
+      const btn = h('button', { class: 'kpi cta', id: 'propose', onclick: propose, 'aria-disabled': busy ? 'true' : null, 'aria-busy': busy ? 'true' : null,
+        title: 'Finds a free block for every party: together, same tier or better, accessible seats kept, holds never touched' },
+        h('span', { class: 't', text: busy ? `Planning ${plural(imp.orders, 'order')}…` : 'Propose reseats →' }),
+        h('span', { class: 's', text: 'nearest free run per party' }));
+      kpis.append(btn);
+      if (focusedPropose) queueMicrotask(() => $('#propose')?.focus({ preventScroll: true }));
+    }
   }
 }
 
@@ -398,8 +405,18 @@ function renderMapTop() {
   if (aff?.size) {
     const ids = [...aff].sort();
     const num = ids.filter((x) => /^\d+$/.test(x)), other = ids.filter((x) => !/^\d+$/.test(x));
-    top.append(h('span', { class: 'tier spot' }, h('i', { 'aria-hidden': 'true' }), `Affected: ${[...other, num.length ? `Sec ${compactIds(num)}` : null].filter(Boolean).join(', ')}`));
+    const label = `Affected: ${[...other, num.length ? `Sec ${compactIds(num)}` : null].filter(Boolean).join(', ')}`;
+    // user-triggered only: framing never happens on its own (S+ b); Fit returns to the whole venue (S+ R1 item 1)
+    top.append(h('button', { class: 'tier spot', type: 'button', 'aria-label': `${label}. Zoom the map to these sections`, onclick: () => zoomAffected(ids) },
+      h('i', { 'aria-hidden': 'true' }), label, h('span', { class: 'z', 'aria-hidden': 'true', text: ' · Zoom ⤢' })));
   }
+}
+
+function zoomAffected(ids) {
+  const box = map.sectionBox(ids);
+  if (!box) return;
+  map.frame(box, 2);
+  drawScale();
 }
 
 // ['101','102','103','108'] -> '101–103, 108'
@@ -435,6 +452,7 @@ function renderTour() {
     const k = li.dataset.step;
     li.classList.toggle('done', state.steps.has(k));
     li.classList.toggle('now', k === now);
+    $('.sdot', li).textContent = state.steps.has(k) ? '✓' : String(order.indexOf(k) + 1);
     const b = $('button', li);
     if (can[k]) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
     if (k === now) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
@@ -588,13 +606,15 @@ function renderPanel() {
   const ae = document.activeElement;
   // keep keyboard focus in place across re-renders (mouse clicks don't move focus)
   const kb = ae && ae !== document.body && ae.matches(':focus-visible');
-  const focusOrder = kb && p.contains(ae) ? ae.dataset?.order ?? (ae.dataset?.filter ? `*filter:${ae.dataset.filter}` : null) : (kb && ae.id === 'propose' && state.plan ? '*first' : null);
+  const tools = $('#plan-tools');
+  const focusOrder = kb && (p.contains(ae) || tools.contains(ae)) ? ae.dataset?.order ?? (ae.dataset?.filter ? `*filter:${ae.dataset.filter}` : null) : (kb && ae.id === 'propose' && state.plan ? '*first' : null);
   clear(p);
+  clear(tools);
   queueMicrotask(() => {
     if (!focusOrder) return;
     let el;
     if (focusOrder === '*first') el = $('.stub', p);
-    else if (focusOrder.startsWith('*filter:')) el = $(`.fchip[data-filter="${focusOrder.slice(8)}"]`, p);
+    else if (focusOrder.startsWith('*filter:')) el = $(`.fchip[data-filter="${focusOrder.slice(8)}"]`, tools);
     else el = $(`.stub[data-order="${focusOrder}"]`, p);
     el?.focus({ preventScroll: true });
   });
@@ -618,8 +638,11 @@ function renderPanel() {
     sum.append(h('h2', { text: 'Nobody to move' }), h('p', { class: 'sub', text: `${activeFx.map((f) => (f.kind === 'custom' ? 'Custom kill' : f.scenario)).join(' + ')} kills ${plural(imp.killed, 'seat')}. None were sold, so nobody needs to move.` }));
     return;
   }
+  // One header row (S+ R1 item 4a): the tabs carry the count, filter chips and Clear plan sit
+  // beside them; the hero KPIs already show the totals, so the summary text is for screen readers.
   const plan = state.plan;
-  sum.append(h('h2', { text: plan ? 'Proposed moves' : 'Affected orders' }), h('span', { class: 'label', text: plural(imp.orders, 'order') }));
+  sum.classList.add('sr-only');
+  sum.append(h('h2', { text: plan ? 'Proposed moves' : 'Affected orders' }), h('span', { text: ` ${plural(imp.orders, 'order')}. ` }));
   const planBy = new Map((plan?.orders ?? []).map((o) => [o.order, o]));
   if (plan && !state.pendingRows) {
     const counts = { all: imp.rows.length, moved: plan.orders.filter((o) => o.status === 'MOVED').length, decide: plan.orders.filter((o) => o.status !== 'MOVED').length };
@@ -628,11 +651,10 @@ function renderPanel() {
       if (k !== 'all' && !counts[k]) continue;
       chips.append(h('button', { class: `fchip${k === 'decide' ? ' decide' : ''}`, 'data-filter': k, 'aria-pressed': String(state.filter === k), onclick: () => { state.filter = k; renderPanel(); } }, `${label} `, h('i', { text: n(counts[k]) })));
     }
-    sum.append(chips);
+    tools.append(chips, h('button', { class: 'btn sm', onclick: clearPlan, title: 'Clear plan', 'aria-label': 'Clear plan', text: 'Clear' }));
+    tools.hidden = $('#tab-orders').getAttribute('aria-selected') !== 'true';
     const sm = plan.summary;
-    sum.append(h('p', { class: 'sub num' },
-      h('span', { text: `${n(sm.movedSameTier)} moved together · ${n(sm.upgraded)} upgraded · ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}` }),
-      h('button', { class: 'btn quiet sm', onclick: clearPlan, text: 'Clear plan' })));
+    sum.append(h('p', { class: 'sub num', text: `${n(sm.movedSameTier)} moved together · ${n(sm.upgraded)} upgraded · ${plural(sm.needsDecision, 'needs a decision', 'need a decision')}` }));
   } else if (!plan) {
     sum.append(h('p', { class: 'sub num', text: `${plural(imp.killed, 'seat')} killed: ${n(imp.killedSold)} sold · ${n(imp.killedUnsold)} unsold. Propose reseats to find new seats.` }));
   }
@@ -706,11 +728,10 @@ function unfocusOrder() {
 
 // ---------- plan + sweep ----------
 async function propose() {
-  const btn = $('#propose');
   if (state.planning || !state.impact?.orders) return;
   state.planning = true;
-  // aria-disabled (not disabled) so keyboard focus stays on the button
-  if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); btn.textContent = `Planning ${plural(state.impact.orders, 'order')}…`; }
+  // aria-disabled (not disabled) so keyboard focus stays on the tile
+  renderHero();
   try {
     cancelSweep();
     const epoch = state.epoch;
@@ -730,8 +751,7 @@ async function propose() {
     }
   } catch (e) { engineFailed(e); } finally {
     state.planning = false;
-    const b = $('#propose');
-    if (b) { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-busy'); b.textContent = 'Propose reseats'; }
+    if (!state.plan) renderHero();
     renderTour();
   }
 }
@@ -833,6 +853,7 @@ async function selectWhy(orderId, { focus = false, auto = false } = {}) {
   if (!stacked()) $(`.stub[data-order="${orderId}"]`)?.scrollIntoView({ block: 'nearest' });
   if (!auto) announce(`Why ${orderId}: ${why.row.status === 'MOVED' ? `moved to ${seatRange(why.row.newSeats)}` : 'needs a decision'}`);
   if (focus) $('#why-title')?.focus({ preventScroll: true });
+  if (state.whyCollapsed) setWhyCollapsed(false);
   if (stacked() && focus) $('#why').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
@@ -844,6 +865,7 @@ function clearWhy() {
   map.ring(null);
   map.outlineSections([], 'hop');
   map.outlineSections([], 'focus');
+  map.outlineSections([], 'focus-dec');
   map.seatNumbers([]);
   map.hopBadge(null);
   map.callout(null);
@@ -860,19 +882,38 @@ function whyOnMap() {
   map.highlight(seats);
   map.selectLeader(o.order, false);
   const hopPath = why.hopPath;
+  // a needs-decision party is amber end to end: target outline and hop badge too (S+ R1 item 6)
+  const dec = o.status !== 'MOVED';
   map.outlineSections(hopPath?.slice(1, -1) ?? [], 'hop');
-  map.outlineSections(hopPath && hopPath.length > 1 ? [hopPath.at(-1)] : [], 'focus');
-  if (hopPath && hopPath.length > 1) map.hopBadge(hopPath.at(-1), hopPath.length - 1); else map.hopBadge(null);
+  map.outlineSections(!dec && hopPath && hopPath.length > 1 ? [hopPath.at(-1)] : [], 'focus');
+  map.outlineSections(dec && hopPath && hopPath.length > 1 ? [hopPath.at(-1)] : [], 'focus-dec');
+  if (hopPath && hopPath.length > 1) map.hopBadge(hopPath.at(-1), hopPath.length - 1, dec ? 'dec' : ''); else map.hopBadge(null);
   map.seatNumbers([...new Set(seats.map((x) => x.replace(/-\d+$/, '')))]);
   if (o.status === 'MOVED') {
     const hops = o.sectionHops ?? 0;
-    map.callout(o.newSeats, `${o.customer} · ${o.party}${o.accessible ? ' · \u267F\uFE0E' : ''}`, `${shortRange(o.newSeats)} · ${hops === 0 ? 'same section' : plural(hops, 'section')} · ${TIER_NAME[o.newTier]}`);
+    map.callout(o.newSeats, `${o.customer} · ${o.party}${o.accessible ? ' · wheelchair' : ''}`, `${shortRange(o.newSeats)} · ${hops === 0 ? 'same section' : plural(hops, 'section')} · ${TIER_NAME[o.newTier]}`);
   } else map.callout(null);
+}
+
+// Chevron that folds the Why card to its header row (S+ R1 item 4c).
+function whyToggle() {
+  const collapsed = !!state.whyCollapsed;
+  return h('button', { class: 'btn sm why-toggle', type: 'button', 'aria-expanded': String(!collapsed), 'aria-controls': 'why', 'aria-label': collapsed ? 'Show the Why card' : 'Fold the Why card',
+    onclick: () => setWhyCollapsed(!state.whyCollapsed) },
+    s('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, s('path', { d: 'M2.5 4.5 6 8l3.5-3.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
+}
+
+function setWhyCollapsed(v) {
+  state.whyCollapsed = v;
+  $('#why').classList.toggle('collapsed', v);
+  const b = $('#why .why-toggle');
+  if (b) { b.setAttribute('aria-expanded', String(!v)); b.setAttribute('aria-label', v ? 'Show the Why card' : 'Fold the Why card'); }
 }
 
 function renderWhy({ animate = false } = {}) {
   const card = $('#why');
   clear(card);
+  card.classList.toggle('collapsed', !!state.whyCollapsed);
   const why = state.why;
   if (!why) {
     const imp = state.impact;
@@ -886,7 +927,7 @@ function renderWhy({ animate = false } = {}) {
     card.append(
       h('div', { class: 'why-h' }, h('div', { class: 't' },
         h('div', { class: 'label', text: 'Why this move' }),
-        h('h2', { id: 'why-title', tabindex: -1, text: 'How Reseat answers' }))),
+        h('h2', { id: 'why-title', tabindex: -1, text: 'How Reseat answers' })), whyToggle()),
       h('div', { class: 'howto' }, h('p', { text: lead }),
         h('pre', { class: 'code', 'aria-label': 'The kill chain pattern' }, highlight('MATCH (:Fixture)-[:KILLS]->(:Seat)<-[:FOR]-(:Ticket)\n      <-[:HAS]-(:Order)<-[:PLACED]-(:Customer)'))));
     return;
@@ -901,7 +942,7 @@ function renderWhy({ animate = false } = {}) {
     h('div', { class: 't' },
       h('div', { class: 'label' }, 'Why this move', h('span', { class: 'q', text: `· answered by ${queries} Cypher queries` })),
       h('h2', { id: 'why-title', tabindex: -1 }, h('bdi', { text: o.customer }), h('span', { class: 'meta' }, ` · ${o.order} · party of ${o.party}`, o.accessible ? [' · ', wheelchairMark()] : null))),
-    pill));
+    pill, whyToggle()));
   const hover = (node) => {
     if (!node) { map.ring(null); whyOnMap(); return; }
     if (node.label === 'Seat') map.ring(node.id);
@@ -936,7 +977,9 @@ function whySentence(why) {
     const total = Object.values(c).reduce((a, b) => a + b, 0);
     const parts = [['taken', 'taken'], ['hold', 'held'], ['killed', 'killed'], ['accessibility', 'without the accessible seat they need']].filter(([k]) => c[k]).map(([k, w]) => `${n(c[k])} ${w}`);
     p.append(`${reasonText(o)} `);
-    if (total) p.append(`Relate counted ${plural(total, 'run')} of ${o.party} within reach: ${parts.join(', ')}${c.tier ? `, and the ${n(c.tier)} free ${c.tier === 1 ? 'one is' : 'ones are'} in a lower tier` : ''}. `);
+    // the counts themselves are in the stacked bar below; the sentence only says what they mean
+    void parts;
+    if (total) p.append(`None of the ${plural(total, 'run')} of ${o.party} within reach fits at ${TIER_NAME[o.oldTier] ?? o.oldTier} or better. `);
     if (o.suggestion) {
       const sh = o.suggestion.sectionHops ?? 0;
       p.append('The best lower-tier option is ', h('span', { class: 'd', text: shortRange(o.suggestion.seats) }), ` (${TIER_NAME[o.suggestion.tier]}, ${sh === 0 ? 'same section' : `${plural(sh, 'section')} away`}). `, h('b', { text: 'A person decides.' }));
@@ -964,8 +1007,9 @@ function cypherChip(why) {
 }
 
 // Wheelchair mark as text, not a colour emoji (UI-DESIGN §4: no emoji; QA m15).
-function wheelchairMark() {
-  return h('span', { class: 'wc', title: 'Wheelchair user' }, '♿︎', h('span', { class: 'sr-only', text: ' wheelchair' }));
+// Wheelchair: ISA icon in currentColor (S+ R1 item 5); the word stays for screen readers.
+function wheelchairMark(size = 12) {
+  return h('span', { class: 'wc', title: 'Wheelchair user' }, isaIcon(size), h('span', { class: 'sr-only', text: ' wheelchair' }));
 }
 
 const stacked = () => window.matchMedia('(max-width: 1023px)').matches;
@@ -977,19 +1021,23 @@ function sectionTier(id) {
   return state.outline?.sections.find((x) => x.id === id)?.tier ?? '';
 }
 
+// Needs-decision census as one stacked bar + one-line legend (S+ R1 item 4b).
+// Keeps the .tally / .count hooks QA's scripts read.
 function tally(o) {
   const c = o.census ?? {};
-  const rows = [['taken', 'taken (sold)'], ['hold', 'held'], ['killed', 'killed'], ['tier', 'lower tier'], ['accessibility', 'no accessible seat']].filter(([k]) => c[k]);
+  const rows = [['taken', 'taken'], ['hold', 'held'], ['killed', 'killed'], ['tier', 'lower tier'], ['accessibility', 'no accessible seat']].filter(([k]) => c[k]);
   if (!rows.length) return null;
-  const max = Math.max(1, ...rows.map(([k]) => c[k]));
-  const t = h('div', { class: 'tally num', role: 'list' });
-  for (const [k, label] of rows) {
-    const bar = h('div', { class: `bar${k === 'tier' ? ' tier' : ''}` });
-    // bar widths via CSSOM (CSP: no inline style attributes)
-    bar.style.width = `${Math.max(2, (c[k] / max) * 100)}%`;
-    t.append(h('span', { role: 'listitem', text: label }), h('span', { 'aria-hidden': 'true' }, bar), h('span', { class: 'count', text: n(c[k]) }));
+  const total = rows.reduce((a, [k]) => a + c[k], 0) || 1;
+  const stack = h('div', { class: 'stack', 'aria-hidden': 'true' });
+  for (const [k] of rows) {
+    const seg = h('i', { class: k });
+    // widths via CSSOM (CSP: no inline style attributes)
+    seg.style.flex = `${c[k] / total} 0 0`;
+    stack.append(seg);
   }
-  return h('div', { class: 'tally-wrap' }, h('h3', { class: 'label', text: `Runs of ${o.party} within reach, by the first rule they fail` }), t);
+  const legend = h('div', { class: 'legend-line tally num', role: 'list' },
+    ...rows.map(([k, label]) => h('span', { class: `k-${k}`, role: 'listitem' }, h('span', { class: 'count', text: n(c[k]) }), ` ${label}`)));
+  return h('div', { class: 'census' }, h('h3', { class: 'label', text: `${plural(total, 'run')} of ${o.party} within reach, by the first rule they fail` }), stack, legend);
 }
 
 function openInConsole(query, params) {
@@ -1034,6 +1082,7 @@ function frameHold(target, seat) {
   const secs2 = state.outline.sections.map((x) => x.id);
   map.highlight([seat]);
   map.ring(seat);
+  map.outlineSections([], 'focus-dec');
   map.outlineSections(secs2.includes(target) ? [target] : [map.seats[map.index.get(seat)]?.section].filter(Boolean), 'focus');
 }
 
@@ -1184,6 +1233,9 @@ function selectTab(which) {
   $('#tab-holds').tabIndex = orders ? -1 : 0;
   $('#panel-orders').hidden = !orders;
   $('#panel-holds').hidden = orders;
+  $('#plan-tools').hidden = !orders;
+  // Holds needs the room: fold the Why card to its header; the plan tab unfolds it (S+ R1 item 4c)
+  setWhyCollapsed(!orders);
   if (!orders) renderHolds();
   else unfocusOrder();
 }

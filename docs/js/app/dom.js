@@ -42,3 +42,17 @@ export function clear(el) {
 }
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// International Symbol of Access, drawn in currentColor on a 24-unit grid (S+ R1 item 5).
+// isaShape() returns the bare shapes for use inside another SVG; isaIcon() a standalone icon.
+export function isaShape() {
+  return [
+    s('circle', { cx: 10.5, cy: 3.6, r: 2.3, fill: 'currentColor', stroke: 'none' }),
+    s('path', { d: 'M10.5 7.4V13.2H16.4L18.6 19.6', fill: 'none' }),
+    s('path', { d: 'M10.5 10.2H15', fill: 'none' }),
+    s('path', { d: 'M7.4 11.2A5.9 5.9 0 1 0 15.2 19.2', fill: 'none' }),
+  ];
+}
+export function isaIcon(size = 14, cls = 'isa') {
+  return s('svg', { class: cls, width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, ...isaShape());
+}

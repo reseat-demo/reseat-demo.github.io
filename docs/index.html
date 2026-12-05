@@ -112,9 +112,12 @@
           <div class="howto"><p>Once Relate is loaded, pick a production change. This card then shows the graph path behind each move.</p></div>
         </section>
         <section class="card plan panel" aria-label="Reseat plan and holds">
-          <div class="tabs" role="tablist" aria-label="Panel">
-            <button role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Reseat plan</button>
-            <button role="tab" id="tab-holds" aria-controls="panel-holds" aria-selected="false" tabindex="-1">Holds</button>
+          <div class="tabbar">
+            <div class="tabs" role="tablist" aria-label="Panel">
+              <button role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Reseat plan</button>
+              <button role="tab" id="tab-holds" aria-controls="panel-holds" aria-selected="false" tabindex="-1">Holds</button>
+            </div>
+            <div class="plan-tools" id="plan-tools"></div>
           </div>
           <div class="tabpanel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders"></div>
           <div class="tabpanel" role="tabpanel" id="panel-holds" aria-labelledby="tab-holds" hidden></div>
