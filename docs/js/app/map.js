@@ -6,7 +6,7 @@
 
 import { s, clear, reducedMotion } from './dom.js';
 
-const R = 0.21; // seat glyph radius, m (seats are 0.5 m apart)
+const R = 0.23; // seat glyph radius, m (seats are 0.5 m apart)
 const ZOOMS = [1, 2.5, 6];
 
 export class SeatMap {
@@ -301,7 +301,8 @@ export class SeatMap {
     const w = label.length * 0.5 + 1;
     let x = b.x - w / 2;
     if (this.bounds) x = Math.max(this.bounds.x + 0.3, Math.min(x, this.bounds.x + this.bounds.w - w - 0.3));
-    this.gLeaders.append(s('g', { class: 'dec-label', 'data-order': order }, s('rect', { x, y: b.y + 0.9, width: w, height: 1.6, rx: 0.4 }), s('text', { x: x + w / 2, y: b.y + 1.72, text: label })));
+    // above the suggested run: the dashed arc comes in from below, so the label never sits on it
+    this.gLeaders.append(s('g', { class: 'dec-label', 'data-order': order }, s('rect', { x, y: b.y - 2.6, width: w, height: 1.6, rx: 0.4 }), s('text', { x: x + w / 2, y: b.y - 1.78, text: label })));
     return p;
   }
 

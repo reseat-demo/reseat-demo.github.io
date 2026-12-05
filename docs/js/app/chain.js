@@ -337,9 +337,10 @@ export function renderWhyGraph(model, opts = {}) {
         lx = gx; ly = (a.y + b.y) / 2; rotate = true;
       }
     } else if (e.vertical || a.x === b.x) {
+      // lane 1 -> lane 2: start below the node's name and type so the line never crosses them
       const dir = Math.sign(b.y - a.y) || 1;
-      d = `M${a.x} ${a.y + dir * (R0 + 4)} V ${b.y - dir * (R0 + 4)}`;
-      lx = a.x + 35; ly = (a.y + b.y) / 2;
+      d = `M${a.x} ${a.y + dir * (R0 + 32)} V ${b.y - dir * (R0 + 4)}`;
+      lx = a.x + 35; ly = (a.y + R0 + 32 + b.y - R0 - 4) / 2;
     } else {
       const dir = Math.sign(b.x - a.x);
       d = `M${a.x + dir * (R0 + 3)} ${a.y} H ${b.x - dir * (R0 + 3)}`;

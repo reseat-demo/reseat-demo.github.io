@@ -71,7 +71,16 @@
     </aside>
 
     <div class="main">
-      <section class="card hero" id="hero"></section>
+      <section class="card hero" id="hero">
+        <!-- shown before the scripts run; main.js redraws this strip with live numbers -->
+        <div class="hl">
+          <div class="eyebrow"><span class="tapechip idle">Loading</span><span class="label">Relate graph database · WebAssembly · this tab</span></div>
+          <h1>When the rig changes after on-sale, Reseat finds every sold seat it kills <strong>and reseats each party together.</strong></h1>
+          <p>Every answer is a Cypher query over a graph that runs here, in a Web Worker. No server, no account.</p>
+          <ol class="steps-load" aria-label="Loading steps"><li class="now">Downloading Relate</li><li>Fetching the venue</li><li>Building the graph</li></ol>
+        </div>
+        <div class="kpis num"></div>
+      </section>
 
       <section class="card mapcard mapcol" aria-label="Seat map">
         <div id="ws-notice"></div>
@@ -98,7 +107,10 @@
       </section>
 
       <div class="side">
-        <section class="card why" id="why" aria-labelledby="why-title"></section>
+        <section class="card why" id="why" aria-labelledby="why-title">
+          <div class="why-h"><div class="t"><div class="label">Why this move</div><h2 id="why-title" tabindex="-1">How Reseat answers</h2></div></div>
+          <div class="howto"><p>Once Relate is loaded, pick a production change. This card then shows the graph path behind each move.</p></div>
+        </section>
         <section class="card plan panel" aria-label="Reseat plan and holds">
           <div class="tabs" role="tablist" aria-label="Panel">
             <button role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="true">Reseat plan</button>

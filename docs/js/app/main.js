@@ -321,8 +321,8 @@ function renderHero() {
   }
   left.append(h1);
   const proof = h('p', {}, 'One graph walk ', h('span', { class: 'mono', text: 'Fixture → Seat ← Ticket ← Order ← Customer' }));
-  if (plan) proof.append(', then the nearest free run per party · ', h('span', { class: 'mono num', text: ms(plan.ms) }));
-  else proof.append(' · ', h('span', { class: 'mono num', text: ms(imp.elapsed_ms ?? 0) }));
+  if (plan) proof.append(', then the nearest free run per party ', h('span', { class: 'mono num nowrap', text: `· ${ms(plan.ms)}` }));
+  else proof.append(' ', h('span', { class: 'mono num nowrap', text: `· ${ms(imp.elapsed_ms ?? 0)}` }));
   const row = h('div', { class: 'proofrow' }, proof);
   left.append(row);
   if (imp.orders > 0 && !state.plan) {
@@ -361,7 +361,7 @@ function kpi(key, value, label, tone = null, mark = null, of = null) {
   if (of !== null) {
     const bar = h('i', {});
     tile.append(h('div', { class: 'bar', 'aria-hidden': 'true' }, bar));
-    requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = `${of ? Math.round((value / of) * 100) : 0}%`; }));
+    setTimeout(() => { bar.style.width = `${of ? Math.round((value / of) * 100) : 0}%`; }, 30);
   }
   return tile;
 }
@@ -377,6 +377,8 @@ function countUp(el, from, to) {
   };
   el.textContent = n(from);
   requestAnimationFrame(tick);
+  // rAF does not run in a background tab: make sure the final value lands anyway
+  setTimeout(() => { el.textContent = n(to); }, D + 120);
 }
 
 // ---------- map top bar: tier chips + spotlight ----------
@@ -648,7 +650,7 @@ function orderStub(r, o) {
   if (r.accessible) tags.push(h('span', { class: 'tag' }, wheelchairMark(), ' access'));
   if (r.vip) tags.push(h('span', { class: 'tag', text: 'VIP' }));
   const decide = o && o.status !== 'MOVED';
-  if (decide) tags.push(h('span', { class: 'tag decide', text: `▲ no ${TIER_NAME[o.oldTier] ?? ''} run of ${o.party}` }));
+  if (decide) tags.push(h('span', { class: 'tag decide', text: `▲ no ${TIER_NAME[o.oldTier] ?? ''} run` }));
   const mv = h('span', { class: 'mv' }, h('span', { class: `from${o ? ' struck' : ''}`, text: shortRange(r.killedSeats) }));
   if (o) {
     const out = h('span', { class: `outcome${state.pendingRows?.has(r.order) ? ' pending' : ''}`, 'data-order': r.order }, h('span', { class: 'arrow', 'aria-hidden': 'true', text: '→' }));
@@ -828,6 +830,7 @@ async function selectWhy(orderId, { focus = false, auto = false } = {}) {
   });
   renderWhy({ animate: true });
   whyOnMap();
+  if (!stacked()) $(`.stub[data-order="${orderId}"]`)?.scrollIntoView({ block: 'nearest' });
   if (!auto) announce(`Why ${orderId}: ${why.row.status === 'MOVED' ? `moved to ${seatRange(why.row.newSeats)}` : 'needs a decision'}`);
   if (focus) $('#why-title')?.focus({ preventScroll: true });
   if (stacked() && focus) $('#why').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -863,7 +866,7 @@ function whyOnMap() {
   map.seatNumbers([...new Set(seats.map((x) => x.replace(/-\d+$/, '')))]);
   if (o.status === 'MOVED') {
     const hops = o.sectionHops ?? 0;
-    map.callout(o.newSeats, `${o.customer} · ${o.party}${o.accessible ? ' · ♿' : ''}`, `${shortRange(o.newSeats)} · ${hops === 0 ? 'same section' : plural(hops, 'section')} · ${TIER_NAME[o.newTier]}`);
+    map.callout(o.newSeats, `${o.customer} · ${o.party}${o.accessible ? ' · \u267F\uFE0E' : ''}`, `${shortRange(o.newSeats)} · ${hops === 0 ? 'same section' : plural(hops, 'section')} · ${TIER_NAME[o.newTier]}`);
   } else map.callout(null);
 }
 
