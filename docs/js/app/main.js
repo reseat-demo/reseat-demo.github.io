@@ -393,7 +393,11 @@ function renderMapTop() {
     top.append(h('span', { class: 'tier' }, h('i', { class: tier, 'aria-hidden': 'true' }), `${TIER_NAME[tier]} · ${text}`));
   }
   const aff = affectedSections();
-  if (aff?.size) top.append(h('span', { class: 'tier spot' }, h('i', { 'aria-hidden': 'true' }), `Affected: ${[...aff].sort().map((x) => (/^\d/.test(x) ? `Sec ${x}` : x)).join(', ')}`));
+  if (aff?.size) {
+    const ids = [...aff].sort();
+    const num = ids.filter((x) => /^\d+$/.test(x)), other = ids.filter((x) => !/^\d+$/.test(x));
+    top.append(h('span', { class: 'tier spot' }, h('i', { 'aria-hidden': 'true' }), `Affected: ${[...other, num.length ? `Sec ${compactIds(num)}` : null].filter(Boolean).join(', ')}`));
+  }
 }
 
 // ['101','102','103','108'] -> '101–103, 108'

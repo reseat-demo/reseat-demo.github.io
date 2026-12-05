@@ -110,8 +110,6 @@ header.top { display: flex; align-items: center; gap: var(--s4); padding: 0 var(
   :root { --rail-w: 240px; --side-w: 400px; }
   .event, .vsep { display: none; }
 }
-@media (max-width: 1439px) { .hbadge.syn { display: none; } .syn-m { display: block; margin-top: 6px; font-size: 11.5px; color: var(--ink-3); } }
-
 /* ---------- rail: tour ---------- */
 .tour { padding: var(--s3); border-radius: var(--r-md); background: linear-gradient(180deg, rgba(76,201,240,.07), rgba(76,201,240,.02)); border: 1px solid rgba(76,201,240,.18); }
 .tour h2 { margin: 0 0 var(--s2); font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; color: var(--ink); }
@@ -494,12 +492,36 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
 /* wheelchair mark: text presentation, monochrome (QA m15) */
 .wc { font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", var(--font-ui); font-variant-emoji: text; color: inherit; }
 
+/* ---------- 1024-1439 px and short screens (after the base rules so they win) ---------- */
+@media (max-width: 1439px) {
+  .hbadge.syn .long { display: none; }
+  header.top { gap: var(--s3); }
+  .hero h1 { font-size: 19px; line-height: 25px; }
+  .hero { gap: var(--s4); min-height: 0; }
+  .kpi { min-width: 84px; padding: 8px 10px; }
+  .kpi b { font-size: 22px; line-height: 26px; }
+}
+@media (max-height: 780px) and (min-width: 1024px) {
+  .hero { padding-top: 10px; padding-bottom: 10px; }
+  .hero .eyebrow { margin-bottom: 4px; }
+  .hero p { font-size: 12px; }
+  .hero .proofrow p { display: none; }
+}
+@media (max-width: 1439px) and (min-width: 1024px) {
+  .maptop { flex-wrap: nowrap; overflow: hidden; }
+  .maptop .tier { font-size: 11px; padding: 0 7px; }
+  .scalebar { display: none; }
+  .legend { gap: var(--s2); }
+}
+
+
 /* ---------- below 1024 px: stacked, chips first (S-level mobile) ---------- */
 @media (max-width: 1023px) {
   .app { height: auto; min-height: 100vh; grid-template-rows: auto 2px auto; }
   header.top { position: sticky; top: 0; z-index: 30; gap: var(--s2); padding: var(--s2) var(--s3); height: 52px; backdrop-filter: blur(10px); }
   .brand b { font-size: 15px; }
   .event, .vsep, .hbadge.syn { display: none; }
+  .syn-m { display: block; margin-top: 6px; font-size: 11.5px; color: var(--ink-3); }
   .viewtabs { margin-left: auto; }
   .viewtabs a { padding: 5px 8px; font-size: 12px; }
   .chip { width: 32px; padding: 0; justify-content: center; flex: none; }
