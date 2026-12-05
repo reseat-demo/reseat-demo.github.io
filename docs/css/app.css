@@ -15,7 +15,7 @@
   --plat:#9DB4FF; --gold:#D9B26F; --silver:#93A4B8; --hold:#6E6E7A;
   --n-customer:#F2A7C3; --n-order:#A9B8FF; --n-ticket:#9FD8C7; --n-section:#8C96A8; --n-node-ink:#121216;
   --stage:#D8D4CB; --stage-ink:#202027;
-  --focus:#4CC9F0; --dim:.34; --grid:rgba(255,255,255,.025);
+  --focus:#4CC9F0; --dim:.42; --grid:rgba(255,255,255,.025);
   /* legacy names used by the chain renderer and console */
   --seat-free:var(--ink-4); --seat-sold:var(--ink-2);
   --font-ui:"Inter",ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;
@@ -259,6 +259,8 @@ svg.map { position: absolute; inset: 4px 6px; width: calc(100% - 12px); height: 
 .map .s-sug { fill: none; stroke: var(--decision); stroke-width: 1.6px; stroke-dasharray: 2 1.5; }
 .map .seats.dim circle { opacity: .6; }
 .map .seats.dim circle.hi { opacity: 1; }
+/* a faded section is already dim: do not dim its seats a second time */
+.map .seats.dim g.dimmed circle { opacity: 1; }
 .map .kill-x { stroke: var(--kill-ink); stroke-width: 1.3px; vector-effect: non-scaling-stroke; fill: none; stroke-linecap: round; pointer-events: none; }
 .map .kill-x.unsold { stroke: var(--kill); }
 .map .pips circle { fill: var(--new-ink); pointer-events: none; }
@@ -492,6 +494,7 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
 /* wheelchair mark: text presentation, monochrome (QA m15) */
 .wc { font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", var(--font-ui); font-variant-emoji: text; color: inherit; }
 
+@media (max-width: 1599px) and (min-width: 1024px) { .scalebar { display: none; } .mapbar { flex-wrap: nowrap; } }
 /* ---------- 1024-1439 px and short screens (after the base rules so they win) ---------- */
 @media (max-width: 1439px) {
   .hbadge.syn .long { display: none; }
