@@ -163,11 +163,13 @@ async function boot() {
   state.engine = 'ready';
   state.bootMs = performance.now() - t0;
   took(state.info.elapsed_ms);
-  readyChip();
-  announce(`Relate loaded in ${secs(state.bootMs)}`);
+  // the chip turns "ready" only once the seat map and switches are usable (R2: cold-load clicked S1 too early)
+  chip('loading', 'Drawing the seat map…');
   const geo = await client.call('geometry');
   map.setGeometry(geo.seats);
   await refresh();
+  readyChip();
+  announce(`Relate loaded in ${secs(state.bootMs)}`);
   initConsole({ getClient: () => client, onStopped: afterRestart, onReset: afterReset, took, readyChip, notice });
   if (HOOKS) window.__reseat = { crash: () => client.call('crash').catch(engineFailed), state, client };
 }

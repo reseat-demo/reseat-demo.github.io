@@ -648,3 +648,12 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
 .why-h .label { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 .why-h .label .q { overflow: hidden; text-overflow: ellipsis; }
 .kpis .kpi:not(.cta) > span { white-space: normal; max-width: 128px; }
+/* the full name line wraps rather than cutting "party of 2" */
+.why-h h2 { white-space: normal; }
+/* 1024-1439: the Zoom button must stay whole, so tier chips give way (the legend and section labels carry tiers) */
+@media (max-width: 1439px) and (min-width: 1024px) { .maptop .tier:not(.spot) { display: none; } }
+/* phones: filter chips and Clear go on their own row under the tabs */
+@media (max-width: 1023px) {
+  .tabbar { flex-wrap: wrap; padding-right: 0; }
+  .plan-tools { margin-left: 0; width: 100%; padding: 0 var(--s3) var(--s2); flex-wrap: wrap; }
+}
