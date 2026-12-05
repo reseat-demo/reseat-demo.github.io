@@ -27,17 +27,17 @@ Tickets often go on sale before the production design is final. When the rig is 
 
 | Time | Do | See |
 |---|---|---|
-| 0:00 | Open the demo link | Header: `Relate WASM 1.5.0 · in this tab · 14,790 nodes · 23,656 relationships`. Seat map drawn to scale. |
-| 0:30 | **S1 Camera platform** (left) | Killed seats get a vermillion ✕ under the hatched platform. Right panel: `7 orders · 21 people · 1 wheelchair party`, `24 seats killed: 19 sold · 5 unsold`. |
-| 1:00 | **Propose reseats** | Blue leader lines sweep to the new blocks: `6 moved together · 0 upgraded · 1 needs a decision`. |
-| 1:30 | Click the **wheelchair party** row (O-10025) | Why drawer: kill chain fixture → seat → ticket → order → customer; the new accessible + companion pair (`NEXT_TO`) in Section 105; 104 → 105, 1 section away; the exact Cypher, its parameters and timing. |
+| 0:00 | Open the demo link | Header: `Relate WASM 1.5.0 running in this tab · 14,790 nodes · 23,656 rels`. The whole venue drawn to scale, sold seats tinted by price tier. A 60-second tour at the top left. |
+| 0:30 | **S1 Camera platform** (left) | Killed seats flash vermilion under the spike-tape platform; other sections fade. Hero: `The camera platform kills 24 seats, 19 of them sold.` KPI tiles `7 orders · 21 people`, `1 wheelchair party`. |
+| 1:00 | **Propose reseats** (in the hero) | Sky-blue arcs draw to the new blocks, an amber dashed arc to the suggested Silver block: `6 of 7 parties reseated together, same tier`, `6/7` and `1 needs a person`. |
+| 1:30 | Look right: the **Why this move** card has opened on the wheelchair party (O-10025) | Lane 1: customer → order → ticket → killed seat ← fixture. Lane 2: Section 104 → 105 (`ADJACENT`), the new accessible + companion pair (`NEXT_TO`), "+2 more runs". One sentence explains it; **Cypher** opens the exact query, its parameters and timing. |
 | 2:30 | Click the **party of 6** (O-10003, Needs decision) | No block of 6 at Gold or better. Every candidate run counted under the rule it fails; the best lower-tier option (Section 103, Silver). A person decides. |
 | 3:00 | **Console** (top right) → "Search notes + affected only" → **Run** | Full-text search on order notes chained with a graph walk to killed seats, in one statement. Other examples show tables or paths (Path tab). Try "Runaway query (press Stop)" → **Stop** (the engine is restarted and the data reloaded in about a second). |
 | 4:00 | **Holds** tab; **Export** | Two sold seats under exclusive holds, one through a section hold, one through a row hold, each with its coverage path. Plan CSV and kill sheet CSV. |
 
 Also try S2 (stage thrust, 18 orders; two parties of 6 need a decision and get different lower-tier suggestions) and S3 (sound desk in Section 109: the empty Section 110 next door is under a sponsor hold on the whole section, so the four Silver parties move to Silver blocks in 101–102 rather than being upgraded to the floor; a wheelchair party of 5 has no accessible block and needs a decision).
 
-Best on a desktop screen 1280 px wide or more; at 1024 px the panels narrow, and below 1024 px they stack.
+Best on a desktop screen 1280 px wide or more. Below 1024 px the layout stacks: production changes first, then the result, the map, the Why card (lanes top-down on a phone) and the plan.
 
 ## Run it locally (no build step)
 
@@ -70,13 +70,14 @@ Regenerate data or goldens only on purpose: `npm run gen`, `npm run golden` (the
 ```
 docs/
   index.html, css/app.css          UI (no framework, no graph library)
-  js/app/                          seat map (SVG in metres), path lanes, Why drawer, console
+  js/app/                          seat map (SVG in metres), Why graph card + path lanes, console
   js/engine/worker.js, client.js   Relate WASM in a dedicated module worker; Stop = terminate + reload
   js/core/                         queries.js (all Cypher), service.js (planner), csv.js, notices.js
   data/venue.json, outline.json    generated, synthetic
   cypher/load.cypher               one script, one parameter: $venue
   cypher/examples/*.cypher         console examples
   vendor/relate-wasm-1.5.0/        unmodified npm package (Apache-2.0)
+  vendor/inter/                    Inter typeface, Latin woff2 subsets (SIL OFL 1.1), self-hosted
 scripts/gen-venue.mjs              deterministic generator (seed 20261212)
 test/                              node:test suites + golden files
 spikes/                            day-1 feasibility spikes (kept for the record)
@@ -88,7 +89,7 @@ Nodes: `Venue`, `PriceTier`, `Section`, `Row`, `Seat`, `Fixture`, `Hold`, `Custo
 
 ### Reseat rules (r3)
 
-Processing order: wheelchair parties first, then larger parties, then earlier purchase, then order id. For each affected order the planner runs one candidate query (shown in the Why drawer) and takes the first row:
+Processing order: wheelchair parties first, then larger parties, then earlier purchase, then order id. For each affected order the planner runs one candidate query (shown in the Why card) and takes the first row:
 
 - **Together:** the whole party (k = party size) on k seats in one row linked by `NEXT_TO`. Unaffected seats of a partly killed order count as available for that order, and a run that keeps them is preferred, so a party keeps the seats it can.
 - **No downgrade:** target tier same or better. Otherwise **Needs decision** (`NO_RUN_SAME_OR_BETTER_TIER`). Never assigned silently.
@@ -138,7 +139,7 @@ This path is optional, unverified, and not needed for the demo. No MCP host conf
 ## Third-party
 
 - `@relate/relate-wasm` 1.5.0, Apache-2.0, vendored unmodified (see `NOTICE`).
-- Nothing else at runtime: no CDN, no fonts, no analytics. A CSP meta tag restricts the page to its own origin.
+- Nothing else at runtime: no CDN, no third-party fonts (Inter is self-hosted from `docs/vendor/inter/`), no analytics. A CSP meta tag restricts the page to its own origin.
 - Dev/test: Node 22 built-in test runner.
 
 ## AI-use statement

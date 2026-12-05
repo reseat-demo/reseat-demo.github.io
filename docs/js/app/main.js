@@ -5,7 +5,7 @@
 import { EngineClient, EngineError, StoppedError } from '../engine/client.js';
 import { SeatMap } from './map.js';
 import { h, s, $, $$, clear, reducedMotion } from './dom.js';
-import { n, ms, secs, seatRange, seatLabel, plural, reasonText, TIER_NAME, highlight, noSuggestionText } from './format.js';
+import { n, ms, secs, seatRange, plural, reasonText, TIER_NAME, highlight, noSuggestionText } from './format.js';
 import { renderLane, fromRelatePath, whyGraphModel, renderWhyGraph } from './chain.js';
 import { initConsole } from './console.js';
 import { SweepClock } from './sweep.js';
