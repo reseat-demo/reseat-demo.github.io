@@ -239,7 +239,7 @@ export function whyGraphModel(why, ctx = {}) {
       }
     } else {
       // needs a person: the rejected rule as an edge, then the best lower-tier option (or none)
-      const rule = `no ${TIER_LABEL[o.oldTier] ?? o.oldTier} run of ${o.party}${o.accessible ? ' ♿' : ''}`;
+      const rule = `no ${TIER_LABEL[o.oldTier] ?? o.oldTier} run of ${o.party}${o.accessible ? ' \u267F\uFE0E' : ''}`;
       if (o.suggestion && runSeats.length) {
         const sh = o.suggestion.sectionHops ?? hops;
         const tIdx = add({ kind: 'section', id: target, label: 'Section', lane: 1, col: 1, inner: target, name: `Section ${target}`, type: `${tierName} · ${sh} hop${sh === 1 ? '' : 's'}`.toUpperCase() });
@@ -267,7 +267,7 @@ function laneOneNode(n, o, col) {
     case 'Customer': return { ...base, kind: 'customer', inner: initials(n.title), name: n.title, type: 'CUSTOMER', rtl: /[؀-ۿ]/.test(n.title) };
     case 'Order': return { ...base, kind: 'order', inner: `×${o.party}`, name: n.id, type: 'ORDER' };
     case 'Ticket': return { ...base, kind: 'ticket', inner: 'T', name: n.id, type: 'TICKET' };
-    case 'Seat': return { ...base, kind: 'kill', inner: '', name: seatLabel(n.id), type: n.accessible ? 'SEAT · ♿ · KILLED' : 'SEAT · KILLED' };
+    case 'Seat': return { ...base, kind: 'kill', inner: '', name: seatLabel(n.id), type: n.accessible ? 'SEAT · \u267F\uFE0E · KILLED' : 'SEAT · KILLED' };
     case 'Fixture': return { ...base, kind: 'tape', inner: n.sub || 'FX', name: cap(n.title.toLowerCase()), type: 'FIXTURE' };
     default: return { ...base, kind: 'section', inner: '', name: n.title, type: n.label.toUpperCase() };
   }
@@ -276,44 +276,79 @@ function laneOneNode(n, o, col) {
 // n is a lane node from fromRelatePath (Seat: id, accessible, sub = wheelchair | companion | state)
 function runSeatNode(n, lane, col, tone) {
   const acc = !!n.accessible;
-  return { kind: tone, id: n.id, label: 'Seat', lane, col, inner: acc ? '♿' : seatNo(n.id), name: seatLabel(n.id), type: acc ? 'ACCESSIBLE' : n.sub === 'companion' ? 'COMPANION' : 'SEAT · NEW' };
+  return { kind: tone, id: n.id, label: 'Seat', lane, col, inner: acc ? '\u267F\uFE0E' : seatNo(n.id), name: seatLabel(n.id), type: acc ? 'ACCESSIBLE' : n.sub === 'companion' ? 'COMPANION' : 'SEAT · NEW' };
 }
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 let graphSeq = 0;
-// opts: { title, onHover(node|null), animate }
+
+// Node positions. Horizontal: 5 columns x 2 lanes (desktop). Vertical (phones, lanes
+// stacked): lane 1 top-down, lane 2 below it, names to the right of each node.
+function layout(model, vertical) {
+  if (!vertical) {
+    return { W: 420, H: model.lane2 ? 212 : 102, r: GR, pos: (n) => ({ x: GX[n.col] ?? GX[0], y: GY[n.lane] ?? GY[0] }), titles: [[14, 13], [14, 123]] };
+  }
+  const ROW = 50, X = 74;
+  const l1 = model.nodes.map((n, i) => [n, i]).filter(([n]) => n.lane === 0).sort((a, b) => a[0].col - b[0].col);
+  // lane 2 reads from home outwards: home (col 3), then cols 2, 1, 0, ghost (col 4) last
+  const rank2 = (c) => (c === 4 ? 9 : 3 - c);
+  const l2 = model.nodes.map((n, i) => [n, i]).filter(([n]) => n.lane === 1).sort((a, b) => rank2(a[0].col) - rank2(b[0].col));
+  const at = new Map();
+  let y = 44;
+  l1.forEach(([, i]) => { at.set(i, y); y += ROW; });
+  const t2 = y - 12;
+  y += 22;
+  l2.forEach(([, i]) => { at.set(i, y); y += ROW; });
+  return { W: 340, H: (model.lane2 ? y : t2 + 4) - 10, r: 16, vertical: true, pos: (n) => ({ x: X, y: at.get(model.nodes.indexOf(n)) ?? 0 }), titles: [[40, 16], [40, t2]] };
+}
+
+// opts: { title, onHover(node|null), animate, vertical }
 export function renderWhyGraph(model, opts = {}) {
-  const H = model.lane2 ? 212 : 102;
+  const L = layout(model, !!opts.vertical);
+  const R0 = L.r;
   const id = `wg${++graphSeq}`;
-  const svg = s('svg', { class: `graph${opts.animate ? ' enter' : ''}`, viewBox: `0 0 420 ${H}`, role: 'group', 'aria-labelledby': `${id}-t` });
+  const svg = s('svg', { class: `graph${opts.animate ? ' enter' : ''}${L.vertical ? ' vertical' : ''}`, viewBox: `0 0 ${L.W} ${L.H}`, role: 'group', 'aria-labelledby': `${id}-t` });
   svg.append(s('title', { id: `${id}-t`, text: opts.title || 'Graph path' }));
   const defs = s('defs');
   for (const [k, c] of [['hit', 'var(--kill)'], ['go', 'var(--new)'], ['dec', 'var(--decision)'], ['ctx', 'var(--ink-4)']]) {
     defs.append(s('marker', { id: `${id}-${k}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, s('path', { d: 'M0 1L9 5L0 9z', fill: c })));
   }
   svg.append(defs);
-  svg.append(s('text', { class: 'g-lane', x: 14, y: 13, text: '1 · WHO IS HIT' }));
-  if (model.lane2) svg.append(s('text', { class: 'g-lane', x: 14, y: 123, text: model.moved ? '2 · WHERE THEY GO' : '2 · WHY NOT, AND THE BEST LOWER-TIER OPTION' }));
-  const pos = (n) => ({ x: GX[n.col] ?? GX[0], y: GY[n.lane] ?? GY[0] });
+  svg.append(s('text', { class: 'g-lane', x: L.titles[0][0], y: L.titles[0][1], text: '1 · WHO IS HIT' }));
+  if (model.lane2) svg.append(s('text', { class: 'g-lane', x: L.titles[1][0], y: L.titles[1][1], text: model.moved ? '2 · WHERE THEY GO' : '2 · WHY NOT, AND THE BEST LOWER-TIER OPTION' }));
+  const pos = L.pos;
   const labels = [];
+  const ROWGAP = 50;
   for (const e of model.edges) {
     const a = pos(model.nodes[e.from]), b = pos(model.nodes[e.to]);
-    let d, lx, ly;
-    if (e.vertical || a.x === b.x) {
+    let d, lx, ly, rotate = false;
+    const tone = e.tone || 'go';
+    if (L.vertical) {
+      if (tone === 'ctx') continue; // the "+N more" ghost is listed last; no long connector
       const dir = Math.sign(b.y - a.y) || 1;
-      d = `M${a.x} ${a.y + dir * (GR + 4)} V ${b.y - dir * (GR + 4)}`;
+      if (Math.abs(b.y - a.y) <= ROWGAP + 1) {
+        d = `M${a.x} ${a.y + dir * (R0 + 4)} V ${b.y - dir * (R0 + 4)}`;
+        lx = a.x; ly = (a.y + b.y) / 2;
+      } else {
+        // skips a row (seat -> home section past the fixture): run down the left gutter
+        const gx = 22;
+        d = `M${a.x - R0 - 3} ${a.y} H ${gx + 6} Q ${gx} ${a.y} ${gx} ${a.y + 6 * dir} V ${b.y - 6 * dir} Q ${gx} ${b.y} ${gx + 6} ${b.y} H ${b.x - R0 - 4}`;
+        lx = gx; ly = (a.y + b.y) / 2; rotate = true;
+      }
+    } else if (e.vertical || a.x === b.x) {
+      const dir = Math.sign(b.y - a.y) || 1;
+      d = `M${a.x} ${a.y + dir * (R0 + 4)} V ${b.y - dir * (R0 + 4)}`;
       lx = a.x + 35; ly = (a.y + b.y) / 2;
     } else {
       const dir = Math.sign(b.x - a.x);
-      d = `M${a.x + dir * (GR + 3)} ${a.y} H ${b.x - dir * (GR + 3)}`;
+      d = `M${a.x + dir * (R0 + 3)} ${a.y} H ${b.x - dir * (R0 + 3)}`;
       lx = (a.x + b.x) / 2; ly = a.y - 9;
     }
-    const tone = e.tone || 'go';
     svg.append(s('path', { class: `g-edge ${tone}${e.flow ? ' flow' : ''}`, d, 'marker-end': tone === 'ctx' && !e.label ? null : `url(#${id}-${tone})` }));
     if (e.label) {
       const w = Math.max(20, e.label.length * 4.5 + 8);
-      labels.push(s('g', { class: `g-elbl ${tone}` }, s('rect', { x: lx - w / 2, y: ly - 5.5, width: w, height: 11, rx: 3 }), s('text', { x: lx, y: ly, text: e.label })));
+      labels.push(s('g', { class: `g-elbl ${tone}`, transform: rotate ? `rotate(-90 ${lx} ${ly})` : null }, s('rect', { x: lx - w / 2, y: ly - 5.5, width: w, height: 11, rx: 3 }), s('text', { x: lx, y: ly, text: e.label })));
     }
   }
   model.nodes.forEach((n, k) => {
@@ -321,13 +356,19 @@ export function renderWhyGraph(model, opts = {}) {
     const cls = { customer: 'customer', order: 'order', ticket: 'ticket', kill: 'kill', tape: 'tape', section: 'section', new: 'new', sug: 'dec', ghost: 'ghost' }[n.kind] ?? 'section';
     const g = s('g', { class: `g-node${n.kind === 'ghost' ? ' ghost' : ''}`, tabindex: n.kind === 'ghost' ? null : 0, role: 'img', 'aria-label': `${n.type.toLowerCase()} ${n.name}`, 'data-label': n.label ?? '', 'data-id': n.id ?? '' });
     if (opts.animate) g.style.animationDelay = `${k * 70}ms`;
-    if (n.kind !== 'ghost') g.append(s('circle', { class: `halo stroke-${cls}`, cx: x, cy: y, r: GR + 3 }));
-    g.append(s('circle', { class: `body fill-${cls}`, cx: x, cy: y, r: GR }));
-    if (n.kind === 'kill') g.append(s('path', { class: 'xmark', d: `M${x - 7} ${y - 7}l14 14M${x + 7} ${y - 7}l-14 14` }));
-    else g.append(s('text', { class: 'in', x, y, text: clip(n.inner, 5), 'font-size': String(n.inner).length > 3 ? 7.5 : null }));
-    const nm = s('text', { class: 'nm', x, y: y + 34, text: clip(n.name, 16) });
+    if (n.kind !== 'ghost') g.append(s('circle', { class: `halo stroke-${cls}`, cx: x, cy: y, r: R0 + 3 }));
+    g.append(s('circle', { class: `body fill-${cls}`, cx: x, cy: y, r: R0 }));
+    const k7 = R0 * 0.39;
+    if (n.kind === 'kill') g.append(s('path', { class: 'xmark', d: `M${x - k7} ${y - k7}l${2 * k7} ${2 * k7}M${x + k7} ${y - k7}l${-2 * k7} ${2 * k7}` }));
+    else g.append(s('text', { class: 'in', x, y, text: clip(n.inner, 5), 'font-size': [...String(n.inner)].length > 3 ? 7.5 : null }));
+    const nm = L.vertical
+      ? s('text', { class: 'nm', x: x + R0 + 14, y: y - 1, 'text-anchor': 'start', text: clip(n.name, 26) })
+      : s('text', { class: 'nm', x, y: y + 34, text: clip(n.name, 16) });
     if (n.rtl) nm.setAttribute('direction', 'rtl');
-    g.append(nm, s('text', { class: 'ty', x, y: y + 45, text: clip(n.type, 22) }));
+    const ty = L.vertical
+      ? s('text', { class: 'ty', x: x + R0 + 14, y: y + 11, 'text-anchor': 'start', text: clip(n.type, 30) })
+      : s('text', { class: 'ty', x, y: y + 45, text: clip(n.type, 22) });
+    g.append(nm, ty);
     if (opts.onHover && n.kind !== 'ghost') {
       g.addEventListener('mouseenter', () => opts.onHover(n));
       g.addEventListener('mouseleave', () => opts.onHover(null));
@@ -336,7 +377,7 @@ export function renderWhyGraph(model, opts = {}) {
     }
     svg.append(g);
   });
-  // edge labels again on top of the node halos (wide labels may overlap them)
+  // edge labels on top of the node halos (wide labels may overlap them)
   svg.append(...labels);
   const ol = h('ol', { class: 'sr-only' }, ...describeModel(model).map((t) => h('li', { text: t })));
   return h('div', { class: 'graph-wrap' }, svg, ol);

@@ -61,7 +61,7 @@ h1, h2, h3 { margin: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-2); }
 
 /* ---------- shell ---------- */
-.app { display: grid; grid-template-rows: 56px 2px minmax(0, 1fr); height: 100vh; min-height: 640px; }
+.app { display: grid; grid-template-rows: 56px 2px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: 100vh; min-height: 640px; }
 header.top { display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s4) 0 18px; border-bottom: 1px solid var(--line); background: rgba(16,16,19,.72); min-width: 0; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; flex: none; }
 .brand svg { display: block; }
@@ -325,7 +325,8 @@ svg.map { position: absolute; inset: 4px 6px; width: calc(100% - 12px); height: 
 .pill.dec { background: var(--decision-soft); color: var(--decision); border: 1px solid rgba(245,158,11,.3); }
 .pill.hit { background: var(--kill-soft); color: var(--kill-text); border: 1px solid rgba(255,106,61,.3); }
 .graph-wrap { margin: 2px 0 8px; border-radius: var(--r-md); background: radial-gradient(70% 80% at 50% 50%, rgba(255,255,255,.025), transparent 70%), var(--bg-2); border: 1px solid var(--line); }
-svg.graph { display: block; width: 100%; height: auto; }
+svg.graph { display: block; width: 100%; height: auto; max-width: 600px; margin: 0 auto; }
+.graph.vertical .g-elbl text { font-size: 7.5px; }
 .graph .g-lane { font: 700 7.5px var(--font-ui); letter-spacing: .9px; fill: var(--ink-3); }
 .graph .g-edge { fill: none; stroke-width: 1.6; }
 .graph .g-edge.hit { stroke: var(--kill); stroke-opacity: .8; }
@@ -507,11 +508,14 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
   .export summary .kbd { display: none; }
   .workspace { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); }
   .rail, .workspace > .main, .side { display: contents; }
+  .workspace > * , .rail > *, .workspace > .main > *, .side > * { min-width: 0; max-width: 100%; }
   .changes { order: 1; }
   .hero { order: 2; }
   .mapcard { order: 3; }
-  .why { order: 4; overflow: visible; }
-  .plan { order: 5; min-height: 0; overflow: visible; }
+  .why { order: 4; overflow: visible; flex: none; scroll-margin-top: 64px; }
+  .why-h h2 { white-space: normal; }
+  .plan { order: 5; min-height: 0; overflow: visible; flex: none; }
+  .changes, .hero, .mapcard, .tour, .enginecard { flex: none; }
   .tour { order: 6; }
   .enginecard { order: 7; margin-top: 0; }
   .changes h2 { margin-bottom: 6px; }
@@ -527,7 +531,9 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
   .kpi b small { font-size: 14px; }
   .kpi > span { white-space: normal; font-size: 10.5px; line-height: 13px; }
   .hero .proofrow { flex-wrap: wrap; }
-  .mapcard .mapwrap { flex: none; height: 62vh; min-height: 300px; max-height: 560px; }
+  .mapcard .mapwrap { flex: none; height: auto; aspect-ratio: 72 / 74; max-height: 72vh; }
+  .maptop { min-height: 0; padding-top: var(--s2); }
+  .maptop:empty { display: none; }
   .maptop .tier:not(.spot) { display: none; }
   .scalebar { display: none; }
   .tabpanel { overflow: visible; }
@@ -545,3 +551,7 @@ table.grid td { padding: 4px var(--s2); border-bottom: 1px solid var(--line); fo
   .fchips { margin-left: 0; }
 }
 .map .seats circle { transform-box: fill-box; transform-origin: center; }
+.graph text { font-variant-emoji: text; }
+.graph.vertical .g-node text.nm, .graph.vertical .g-node text.ty { text-anchor: start; }
+.graph.vertical .g-node text.nm { font-size: 11px; }
+.graph.vertical .g-node text.ty { font-size: 8px; }

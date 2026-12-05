@@ -901,7 +901,7 @@ function renderWhy({ animate = false } = {}) {
     if (node.label === 'Section') map.outlineSections([node.id], 'focus');
   };
   const model = whyGraphModel(why, { sectionTier });
-  card.append(renderWhyGraph(model, { title: `Graph path for order ${o.order}`, onHover: hover, animate: animate && !reducedMotion() }));
+  card.append(renderWhyGraph(model, { title: `Graph path for order ${o.order}`, onHover: hover, animate: animate && !reducedMotion(), vertical: narrow.matches }));
   card.append(whySentence(why));
   if (!moved) card.append(tally(o));
   card.append(cypherChip(why));
@@ -962,6 +962,9 @@ function wheelchairMark() {
 }
 
 const stacked = () => window.matchMedia('(max-width: 1023px)').matches;
+// phones: the Why lanes stack top-down instead of scaling a wide graph down (§3 p10)
+const narrow = window.matchMedia('(max-width: 560px)');
+narrow.addEventListener('change', () => { if (state.why) renderWhy(); });
 
 function sectionTier(id) {
   return state.outline?.sections.find((x) => x.id === id)?.tier ?? '';
