@@ -20,22 +20,22 @@ Tickets often go on sale before the production design is final. When the rig is 
 
 1. **Chain.** `(:Fixture)-[:KILLS]->(:Seat)<-[:FOR]-(:Ticket)<-[:HAS]-(:Order)<-[:PLACED]-(:Customer)`. One pattern answers "who does this drawing change hit".
 2. **Hierarchy.** A hold covers a section, a row or one seat: `(:Hold)-[:COVERS]->()<-[:IN*0..2]-(:Seat)`.
-3. **Adjacency runs.** A party of k fits only on k seats linked by `NEXT_TO` in one row: a quantified path pattern of k−1 hops. Aisles and the accessible platform break the run; a grid doesn't know that.
+3. **Adjacency runs.** A party of k fits only on k seats linked by `NEXT_TO` in one row: a quantified path pattern of k-1 hops. Aisles and the accessible platform break the run; a grid doesn't know that.
 4. **Distance.** "Nearest acceptable block" = fewest sections away in the section adjacency graph (`ANY SHORTEST`), not distance on a picture.
 
 ## Judge path (under 5 minutes)
 
 | Time | Do | See |
 |---|---|---|
-| 0:00 | Open the demo link | Header: `Relate WASM 1.5.0 running in this tab · 14,790 nodes · 23,656 rels`. The whole venue drawn to scale, sold seats tinted by price tier. A 60-second tour at the top left. |
-| 0:30 | **S1 Camera platform** (left) | Killed seats flash vermilion and get a vermilion outline next to the spike-tape platform; other sections fade. Hero: `The camera platform kills 24 seats, 19 of them sold.` KPI tiles `7 orders · 21 people`, `1 wheelchair party`, `24 seats killed · 19 sold`. **Affected · Zoom** frames the sections involved; **Fit** shows the whole venue again. |
+| 0:00 | Open the demo link | Header: `Relate WASM 1.5.0 running in this tab, 14,790 nodes, 23,656 rels`. The whole venue drawn to scale, sold seats tinted by price tier. A 60-second tour at the top left. |
+| 0:30 | **S1 Camera platform** (left) | Killed seats flash vermilion and get a vermilion outline next to the spike-tape platform; other sections fade. Hero: `The camera platform kills 24 seats, 19 of them sold.` KPI tiles `7 orders, 21 people`, `1 wheelchair party`, `24 seats killed, 19 sold`. **Affected, Zoom** frames the sections involved; **Fit** shows the whole venue again. |
 | 1:00 | **Propose reseats** (the fourth tile in the hero) | Sky-blue arcs draw to the new blocks, an amber dashed arc to the suggested Silver block: `6 of 7 parties reseated together, same tier`, `6/7` and `1 needs a person`. |
-| 1:30 | Look right: the **Why this move** card has opened on the wheelchair party (O-10025) | Lane 1: customer → order → ticket → killed seat ← fixture. Lane 2: Section 104 → 105 (`ADJACENT`), the new accessible + companion pair (`NEXT_TO`), "+2 more runs". One sentence explains it ("Relate ranked all 3 free runs of 2 … that fit"); **Cypher** opens the exact query, its parameters and timing, with **Copy** (query + parameters) and **Open in console**. |
-| 2:30 | Click the **party of 6** (O-10003, Needs decision) | None of the 4,440 runs of 6 within reach fits at Gold or better; one bar counts them by the first rule they fail (4,022 taken · 387 held · 19 killed · 12 lower tier). The best lower-tier option is 103 · J · 12–17 (Section 103, Silver). A person decides. |
-| 3:00 | **Graph console** (header) → "Search notes + affected only" → **Run** | Full-text search on order notes chained with a graph walk to killed seats, in one statement. Other examples show tables or paths (Path tab). Try "Runaway query (press Stop)" → **Stop** (the engine is restarted and the data reloaded in about a second). |
+| 1:30 | Look right: the **Why this move** card has opened on the wheelchair party (O-10025) | Lane 1: customer -> order -> ticket -> killed seat <- fixture. Lane 2: Section 104 -> 105 (`ADJACENT`), the new accessible + companion pair (`NEXT_TO`), "+2 more runs". One sentence explains it ("Relate ranked all 3 free runs of 2 ... that fit"); **Cypher** opens the exact query, its parameters and timing, with **Copy** (query + parameters) and **Open in console**. |
+| 2:30 | Click the **party of 6** (O-10003, Needs decision) | None of the 4,440 runs of 6 within reach fits at Gold or better; one bar counts them by the first rule they fail (4,022 taken, 387 held, 19 killed, 12 lower tier). The best lower-tier option is 103, J, 12-17 (Section 103, Silver). A person decides. |
+| 3:00 | **Graph console** (header) -> "Search notes + affected only" -> **Run** | Full-text search on order notes chained with a graph walk to killed seats, in one statement. Other examples show tables or paths (Path tab). Try "Runaway query (press Stop)" -> **Stop** (the engine is restarted and the data reloaded in about a second). |
 | 4:00 | **Holds** tab (the Why card folds to its header); **Export** (header) | Two sold seats under exclusive holds, one through a section hold, one through a row hold, each with its coverage path. Plan CSV and kill sheet CSV. |
 
-Also try S2 (stage thrust, 18 orders; two parties of 6 need a decision and get different lower-tier suggestions) and S3 (sound desk in Section 109: the empty Section 110 next door is under a sponsor hold on the whole section, so the four Silver parties move to Silver blocks in 101–102 rather than being upgraded to the floor; a wheelchair party of 5 has no accessible block and needs a decision).
+Also try S2 (stage thrust, 18 orders; two parties of 6 need a decision and get different lower-tier suggestions) and S3 (sound desk in Section 109: the empty Section 110 next door is under a sponsor hold on the whole section, so the four Silver parties move to Silver blocks in 101-102 rather than being upgraded to the floor; a wheelchair party of 5 has no accessible block and needs a decision).
 
 Best on a desktop screen 1280 px wide or more. Below 1024 px the layout stacks: production changes first, then the result, the map, the Why card (lanes top-down on a phone) and the plan.
 
@@ -85,7 +85,7 @@ spikes/                            day-1 feasibility spikes (kept for the record
 
 ### Graph
 
-Nodes: `Venue`, `PriceTier`, `Section`, `Row`, `Seat`, `Fixture`, `Hold`, `Customer`, `Order`, `Ticket`, `Plan`. Relationships: `IN` (seat→row→section→venue), `PRICED_AS`, `NEXT_TO` (within a row, never across an aisle), `ADJACENT_TO` (sections), `KILLS`, `COVERS`, `PLACED`, `HAS`, `FOR`, `MOVED_TO`, `IN_PLAN`, `NEEDS_DECISION`. Indexes on every id, `Seat(state)`, and a full-text index on `Order.notes`. Max degree in the graph is 48.
+Nodes: `Venue`, `PriceTier`, `Section`, `Row`, `Seat`, `Fixture`, `Hold`, `Customer`, `Order`, `Ticket`, `Plan`. Relationships: `IN` (seat->row->section->venue), `PRICED_AS`, `NEXT_TO` (within a row, never across an aisle), `ADJACENT_TO` (sections), `KILLS`, `COVERS`, `PLACED`, `HAS`, `FOR`, `MOVED_TO`, `IN_PLAN`, `NEEDS_DECISION`. Indexes on every id, `Seat(state)`, and a full-text index on `Order.notes`. Max degree in the graph is 48.
 
 ### Reseat rules (r3)
 
@@ -98,7 +98,7 @@ Processing order: wheelchair parties first, then larger parties, then earlier pu
 - **Accessibility:** a wheelchair party needs a run starting on an accessible seat and containing a companion seat (a party of 1 needs one accessible seat), else `NO_ACCESSIBLE_RUN`. Other parties are never placed on accessible or companion seats.
 - **Free only:** not sold, not killed, not under an active exclusive hold on the seat, its row or its section; not given to an earlier order in the same plan.
 - **Preference:** same tier first; if an upgrade is needed, the smallest one; then fewest sections away; then more of the party's own seats kept; then closer to the stage; then section id; then lowest seat number (seat 4 before seat 13). A box office gives comparable seats before it gives away higher-priced inventory.
-- **Deterministic:** same data + same scenarios → byte-identical plan (tested, also in the browser against the golden files).
+- **Deterministic:** same data + same scenarios -> byte-identical plan (tested, also in the browser against the golden files).
 
 It is a greedy, explainable plan, not a global optimum.
 
@@ -107,7 +107,7 @@ It is a greedy, explainable plan, not a global optimum.
 Relate WASM **1.5.0** (`@relate/relate-wasm`, pinned and vendored), in a dedicated Web Worker, in memory:
 
 - `init`, `new RelateDb()`, `execute`, `executeScript` (the whole load script with one `$venue` parameter), `renderResult` (the console's summary line under a result, for write statistics as Relate formats them; the row count and time are shown next to **Run**), `reset` (Reset data), `isWasmTrap` from `trap.js` (engine-stopped handling); `CALL dbms.components()` for the version shown in the header.
-- Cypher: quantified path patterns with an inline predicate for adjacent free seats `((x:Seat)-[:NEXT_TO]->(y:Seat WHERE …)){k-1}`; `ANY SHORTEST … {0,8}` for section distance; `[:IN*0..2]` for hold coverage; `EXISTS {}` and `COUNT {}` subqueries; `CREATE FULLTEXT INDEX` + `SEARCH … FULLTEXT INDEX` chained with a graph traversal (search notes, affected orders only); indexes.
+- Cypher: quantified path patterns with an inline predicate for adjacent free seats `((x:Seat)-[:NEXT_TO]->(y:Seat WHERE ...)){k-1}`; `ANY SHORTEST ... {0,8}` for section distance; `[:IN*0..2]` for hold coverage; `EXISTS {}` and `COUNT {}` subqueries; `CREATE FULLTEXT INDEX` + `SEARCH ... FULLTEXT INDEX` chained with a graph traversal (search notes, affected orders only); indexes.
 - Only APIs present in the published 1.5.0 package are used (checked against its `relate.d.ts`). Not used because not in 1.5.0: browser transactions, `classify`, `options`.
 - Relate WASM has no statement timeout in the browser, so the app runs it in a worker and **Stop** terminates the worker and reloads the seed.
 
@@ -128,8 +128,8 @@ This path is optional, unverified, and not needed for the demo. No MCP host conf
 
 ## Status (2026-12-06)
 
-- **Tested (this build, locally):** the Node 22 headless suite (98 tests, all passing), and the judge path in headless Chrome against a local static server at 1440×900, 1366×768, 1280×720, 1024×768, 900×700 and 390×844, including Stop, engine restart after a simulated trap, Reset data, a blocked `.wasm` (error panel), keyboard-only use and reduced motion. Plans for S1, S2, S3 and S1+S2+S3 in the browser are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs. An independent QA oracle reproduced the golden plans, and QA checked every Why card against its own Cypher. Cold load with a fresh profile at 10 Mbit/s from a local server: about 4 s with gzip, about 9 s without.
-- **Live site verified in Chrome** (QA, 2026-12-06, this UI, commit `0ca9d1b`): all 50 deployed files have the same SHA-256 as the tested commit, and the deploy CI run passed. Every request (page and worker) goes to `https://reseat-demo.github.io` only, with no console or CSP errors. The `.woff2` fonts are served as `font/woff2` and `relate_bg.wasm` gzipped (2.7 MB on the wire). Cold load to ready with a fresh profile took 2.4–3.9 s unthrottled and 4.3–5.9 s throttled to 10 Mbit/s (3 runs each, from one machine and network). The full judge path ran on the live site, the S1, S2, S3 and S1+S2+S3 plans are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs.
+- **Tested (this build, locally):** the Node 22 headless suite (99 tests, all passing), and the judge path in headless Chrome against a local static server at 1440x900, 1366x768, 1280x720, 1024x768, 900x700 and 390x844, including Stop, engine restart after a simulated trap, Reset data, a blocked `.wasm` (error panel), keyboard-only use and reduced motion. Plans for S1, S2, S3 and S1+S2+S3 in the browser are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs. An independent QA oracle reproduced the golden plans, and QA checked every Why card against its own Cypher. Cold load with a fresh profile at 10 Mbit/s from a local server: about 4 s with gzip, about 9 s without.
+- **Live site verified in Chrome** (QA, 2026-12-06, this UI, commit `0ca9d1b`): all 50 deployed files have the same SHA-256 as the tested commit, and the deploy CI run passed. Every request (page and worker) goes to `https://reseat-demo.github.io` only, with no console or CSP errors. The `.woff2` fonts are served as `font/woff2` and `relate_bg.wasm` gzipped (2.7 MB on the wire). Cold load to ready with a fresh profile took 2.4-3.9 s unthrottled and 4.3-5.9 s throttled to 10 Mbit/s (3 runs each, from one machine and network). The full judge path ran on the live site, the S1, S2, S3 and S1+S2+S3 plans are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs.
 - **Untested:** Firefox, Safari and Edge; a slower (2020-era) laptop; screen readers (only the accessibility tree was inspected); opening the exported CSVs in Excel or Numbers; the optional Relate CLI/MCP path.
 
 ## Deployment
@@ -145,9 +145,7 @@ This path is optional, unverified, and not needed for the demo. No MCP host conf
 
 ## AI-use statement
 
-> **DRAFT: not yet approved by the entrant.** The entrant must read, edit if needed, and approve this text before it is published. Remove this note when approved.
-
-Built with AI coding assistants (Claude Code) directing BA/UI/Dev/QA agents; the entrant chose the idea, reviewed and approved the work. The agents wrote the requirements, UI specification, data generator, Cypher queries, planner, user interface, tests, golden files and documentation. The product itself uses no AI model at runtime: every result comes from deterministic Cypher queries over synthetic data generated by a seeded script in this repository.
+I used Claude Code as my coding assistant. I chose the problem, set the scope and the quality bar, rejected the first UI as too plain and directed the redesign, and reviewed and approved every release. Claude Code wrote the code, the tests and the docs, and helped script and edit the demo video (captions only, no AI voice). The app itself uses no AI at runtime: every result comes from plain Cypher queries over synthetic data generated by a seeded script in this repository.
 
 ## License
 
