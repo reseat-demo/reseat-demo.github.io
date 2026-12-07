@@ -102,6 +102,16 @@ Processing order: wheelchair parties first, then larger parties, then earlier pu
 
 It is a greedy, explainable plan, not a global optimum.
 
+## Relate mode: in memory, and why
+
+Reseat runs Relate **in memory**. The demo has to work in a judge's browser tab with nothing to install, so Relate WASM runs in a Web Worker and the graph lives in that worker's memory.
+
+The store is rebuilt on every page load from two files in this repo:
+- `docs/cypher/load.cypher`: the Cypher script that creates the whole graph (one `$venue` parameter).
+- `docs/data/venue.json`: the venue, seats, holds, customers and orders, made by `scripts/gen-venue.mjs` with a fixed seed.
+
+That way every judge starts from exactly the same data, and **Reset data** brings it back. Nothing is written to disk, so there is no directory or single-file store to look for: those two files are the store.
+
 ## Relate capabilities used
 
 Relate WASM **1.5.0** (`@relate/relate-wasm`, pinned and vendored), in a dedicated Web Worker, in memory:
