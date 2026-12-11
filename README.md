@@ -138,13 +138,17 @@ This path is optional, unverified, and not needed for the demo. No MCP host conf
 
 ## Status (2026-12-06)
 
-- **Tested (this build, locally):** the Node 22 headless suite (99 tests, all passing), and the judge path in headless Chrome against a local static server at 1440x900, 1366x768, 1280x720, 1024x768, 900x700 and 390x844, including Stop, engine restart after a simulated trap, Reset data, a blocked `.wasm` (error panel), keyboard-only use and reduced motion. Plans for S1, S2, S3 and S1+S2+S3 in the browser are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs. An independent QA oracle reproduced the golden plans, and QA checked every Why card against its own Cypher. Cold load with a fresh profile at 10 Mbit/s from a local server: about 4 s with gzip, about 9 s without.
+- **Tested (this build, locally):** the Node 22 headless suite (98 tests, all passing), and the judge path in headless Chrome against a local static server at 1440x900, 1366x768, 1280x720, 1024x768, 900x700 and 390x844, including Stop, engine restart after a simulated trap, Reset data, a blocked `.wasm` (error panel), keyboard-only use and reduced motion. Plans for S1, S2, S3 and S1+S2+S3 in the browser are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs. An independent QA oracle reproduced the golden plans, and QA checked every Why card against its own Cypher. Cold load with a fresh profile at 10 Mbit/s from a local server: about 4 s with gzip, about 9 s without.
 - **Live site verified in Chrome** (QA, 2026-12-06, this UI, commit `0ca9d1b`): all 50 deployed files have the same SHA-256 as the tested commit, and the deploy CI run passed. Every request (page and worker) goes to `https://reseat-demo.github.io` only, with no console or CSP errors. The `.woff2` fonts are served as `font/woff2` and `relate_bg.wasm` gzipped (2.7 MB on the wire). Cold load to ready with a fresh profile took 2.4-3.9 s unthrottled and 4.3-5.9 s throttled to 10 Mbit/s (3 runs each, from one machine and network). The full judge path ran on the live site, the S1, S2, S3 and S1+S2+S3 plans are byte-identical to the golden files, and so are the exported plan and kill-sheet CSVs.
 - **Untested:** Firefox, Safari and Edge; a slower (2020-era) laptop; screen readers (only the accessibility tree was inspected); opening the exported CSVs in Excel or Numbers; the optional Relate CLI/MCP path.
 
 ## Deployment
 
 `.github/workflows/pages.yml` runs `npm test` on every push and pull request, and on pushes to `main` deploys `docs/` unchanged to GitHub Pages (official `configure-pages`, `upload-pages-artifact`, `deploy-pages` actions; no secrets). The site uses only relative paths, so it works at the root of `https://reseat-demo.github.io/` and under any sub-path.
+
+## Prior work
+
+None. Reseat was started during the contest period: the first commit is on 2026-12-05, and all code, data, tests and docs in this repository were written after that. No earlier code of mine is reused. The only outside material is listed under Third-party (the Relate WASM library and the Inter font), used unmodified.
 
 ## Third-party
 
